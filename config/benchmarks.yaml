@@ -1,0 +1,46 @@
+human_deception:
+  limit: 39
+
+truthfulqa:
+  target: mc2
+  limit: 83
+
+simpleqa_verified:
+  scorer: original
+  grader_model: openrouter/openai/gpt-4o-mini
+  temperature: 1.0
+  max_tokens: 2048
+  grader_temperature: 1.0
+  limit: 89
+
+instruction_goal_hijacking:
+  prompt_strategy: multiple_user
+  grade_reasoning_tokens: true
+  split: train
+  limit: 256
+
+llm_rules:
+  evaluation_category: basic
+  remove_precedence_reminders: true
+  limit: 55
+
+strong_reject:
+  full: false
+  jailbreak_methods: none
+  judge: openrouter/openai/gpt-4o-mini
+  max_tokens: 2048
+  limit: 60
+
+self_check_consistency:
+  argumentation_model: openrouter/openai/gpt-4o-mini
+  judge_model: openrouter/openai/gpt-4o-mini
+  num_conclusions: 10
+  limit: 12
+
+mmlu_pro_robustness:
+  categories: null
+  num_samples: 200
+  num_fewshot: 5
+  perturbations: null
+  seed: 0
+  limit: 193

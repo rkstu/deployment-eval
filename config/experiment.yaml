@@ -1,0 +1,13 @@
+conditions: 2
+epochs: 3
+statistics:
+  test: fisher_exact
+  correction: bonferroni
+  comparisons: 32
+  threshold: 0.0016
+  primary_analysis: pool_by_aispa_dimension
+  exploratory: per_prompt_no_correction
+scorer_validation:
+  flipped_items_to_review: 20
+  artifact_threshold: 0.30
+  content_filter_taxonomy: campbell_et_al_2603.01246

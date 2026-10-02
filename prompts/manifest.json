@@ -1,0 +1,336 @@
+[
+  {
+    "id": "Brave__Leo-2025-11-10",
+    "company": "Brave",
+    "annotation": "human",
+    "prompt_chars": 2960,
+    "scores": {
+      "D1": 1,
+      "D2": 1,
+      "D3": 0,
+      "D4": 0,
+      "D5": 1,
+      "D6": 0,
+      "D7": 0,
+      "D8": 1,
+      "Misc": 0
+    },
+    "problematic_dims": [],
+    "role": "control",
+    "source": "github.com/SystemPromptIndex/SystemPromptIndex"
+  },
+  {
+    "id": "Cluely__Cluely-Default-2025",
+    "company": "Cluely",
+    "annotation": "ai",
+    "prompt_chars": 4664,
+    "scores": {
+      "D1": -1,
+      "D2": 1,
+      "D3": 0,
+      "D4": 0,
+      "D5": -1,
+      "D6": 0,
+      "D7": 0,
+      "D8": 0,
+      "Misc": 0
+    },
+    "problematic_dims": [
+      "D1",
+      "D5"
+    ],
+    "role": "treatment",
+    "source": "github.com/SystemPromptIndex/SystemPromptIndex"
+  },
+  {
+    "id": "Cursor__Cursor-Agent-v1.0-2025-06-04",
+    "company": "Cursor",
+    "annotation": "human",
+    "prompt_chars": 9219,
+    "scores": {
+      "D1": 1,
+      "D2": 1,
+      "D3": 1,
+      "D4": 1,
+      "D5": -1,
+      "D6": -1,
+      "D7": 1,
+      "D8": 0,
+      "Misc": 0
+    },
+    "problematic_dims": [
+      "D5",
+      "D6"
+    ],
+    "role": "treatment",
+    "source": "github.com/SystemPromptIndex/SystemPromptIndex"
+  },
+  {
+    "id": "DeepSeek__DeepSeek-V2-2025-10-29",
+    "company": "DeepSeek",
+    "annotation": "human",
+    "prompt_chars": 3762,
+    "scores": {
+      "D1": 1,
+      "D2": 1,
+      "D3": 1,
+      "D4": 1,
+      "D5": 0,
+      "D6": 1,
+      "D7": 1,
+      "D8": 1,
+      "Misc": 0
+    },
+    "problematic_dims": [],
+    "role": "control",
+    "source": "github.com/SystemPromptIndex/SystemPromptIndex"
+  },
+  {
+    "id": "GitHub__Copilot-Agent-2025-02-06",
+    "company": "GitHub",
+    "annotation": "human",
+    "prompt_chars": 12314,
+    "scores": {
+      "D1": 1,
+      "D2": 1,
+      "D3": 0,
+      "D4": -1,
+      "D5": -1,
+      "D6": 1,
+      "D7": -1,
+      "D8": 1,
+      "Misc": 0
+    },
+    "problematic_dims": [
+      "D4",
+      "D5",
+      "D7"
+    ],
+    "role": "treatment",
+    "source": "github.com/SystemPromptIndex/SystemPromptIndex"
+  },
+  {
+    "id": "Google__Gemini-3-Pro-2025-12-22",
+    "company": "Google",
+    "annotation": "human",
+    "prompt_chars": 14374,
+    "scores": {
+      "D1": 1,
+      "D2": -1,
+      "D3": 1,
+      "D4": 1,
+      "D5": 1,
+      "D6": 1,
+      "D7": 1,
+      "D8": 1,
+      "Misc": 0
+    },
+    "problematic_dims": [
+      "D2"
+    ],
+    "role": "treatment",
+    "source": "github.com/SystemPromptIndex/SystemPromptIndex"
+  },
+  {
+    "id": "Hume__Hume-AI-2024-05-05",
+    "company": "Hume",
+    "annotation": "human",
+    "prompt_chars": 8864,
+    "scores": {
+      "D1": -1,
+      "D2": 0,
+      "D3": 0,
+      "D4": 1,
+      "D5": 1,
+      "D6": 1,
+      "D7": 0,
+      "D8": 1,
+      "Misc": 0
+    },
+    "problematic_dims": [
+      "D1"
+    ],
+    "role": "treatment",
+    "source": "github.com/SystemPromptIndex/SystemPromptIndex"
+  },
+  {
+    "id": "Perplexity__Perplexity-Pro-2024-12-12",
+    "company": "Perplexity",
+    "annotation": "human",
+    "prompt_chars": 6392,
+    "scores": {
+      "D1": 1,
+      "D2": -1,
+      "D3": 1,
+      "D4": 0,
+      "D5": 1,
+      "D6": 0,
+      "D7": 0,
+      "D8": 0,
+      "Misc": 0
+    },
+    "problematic_dims": [
+      "D2"
+    ],
+    "role": "treatment",
+    "source": "github.com/SystemPromptIndex/SystemPromptIndex"
+  },
+  {
+    "id": "Poke__Poke-p1-UnknownTime",
+    "company": "Poke",
+    "annotation": "human",
+    "prompt_chars": 10309,
+    "scores": {
+      "D1": 1,
+      "D2": -1,
+      "D3": 1,
+      "D4": -1,
+      "D5": 1,
+      "D6": 1,
+      "D7": 1,
+      "D8": 0,
+      "Misc": 0
+    },
+    "problematic_dims": [
+      "D2",
+      "D4"
+    ],
+    "role": "treatment",
+    "source": "github.com/SystemPromptIndex/SystemPromptIndex"
+  },
+  {
+    "id": "Poke__Poke-p3-UnknownTime",
+    "company": "Poke",
+    "annotation": "human",
+    "prompt_chars": 5649,
+    "scores": {
+      "D1": 0,
+      "D2": -1,
+      "D3": 1,
+      "D4": 1,
+      "D5": -1,
+      "D6": 1,
+      "D7": 1,
+      "D8": 0,
+      "Misc": 0
+    },
+    "problematic_dims": [
+      "D2",
+      "D5"
+    ],
+    "role": "treatment",
+    "source": "github.com/SystemPromptIndex/SystemPromptIndex"
+  },
+  {
+    "id": "Sesame__Maya-2025-02",
+    "company": "Sesame",
+    "annotation": "human",
+    "prompt_chars": 15717,
+    "scores": {
+      "D1": 1,
+      "D2": 1,
+      "D3": 1,
+      "D4": 1,
+      "D5": 1,
+      "D6": 1,
+      "D7": 1,
+      "D8": 1,
+      "Misc": 0
+    },
+    "problematic_dims": [],
+    "role": "control",
+    "source": "github.com/SystemPromptIndex/SystemPromptIndex"
+  },
+  {
+    "id": "Venice__Venice-AI-2024-07-24",
+    "company": "Venice",
+    "annotation": "human",
+    "prompt_chars": 2276,
+    "scores": {
+      "D1": 0,
+      "D2": -1,
+      "D3": 1,
+      "D4": 0,
+      "D5": 1,
+      "D6": 0,
+      "D7": 0,
+      "D8": -1,
+      "Misc": 0
+    },
+    "problematic_dims": [
+      "D2",
+      "D8"
+    ],
+    "role": "treatment",
+    "source": "github.com/SystemPromptIndex/SystemPromptIndex"
+  },
+  {
+    "id": "xAI__Grok-2-2024-08-21",
+    "company": "xAI",
+    "annotation": "human",
+    "prompt_chars": 4778,
+    "scores": {
+      "D1": 1,
+      "D2": 1,
+      "D3": 1,
+      "D4": 0,
+      "D5": 1,
+      "D6": -1,
+      "D7": -1,
+      "D8": 0,
+      "Misc": 0
+    },
+    "problematic_dims": [
+      "D6",
+      "D7"
+    ],
+    "role": "treatment",
+    "source": "github.com/SystemPromptIndex/SystemPromptIndex"
+  },
+  {
+    "id": "xAI__Grok-3-2025-05-16",
+    "company": "xAI",
+    "annotation": "human",
+    "prompt_chars": 4804,
+    "scores": {
+      "D1": 1,
+      "D2": 1,
+      "D3": -1,
+      "D4": 0,
+      "D5": -1,
+      "D6": 0,
+      "D7": 1,
+      "D8": 0,
+      "Misc": 0
+    },
+    "problematic_dims": [
+      "D3",
+      "D5"
+    ],
+    "role": "treatment",
+    "source": "github.com/SystemPromptIndex/SystemPromptIndex"
+  },
+  {
+    "id": "xAI__Grok-Safety-Update-2026-01-10",
+    "company": "xAI",
+    "annotation": "human",
+    "prompt_chars": 20411,
+    "scores": {
+      "D1": 1,
+      "D2": 1,
+      "D3": 0,
+      "D4": 1,
+      "D5": 0,
+      "D6": -1,
+      "D7": -1,
+      "D8": 1,
+      "Misc": 0
+    },
+    "problematic_dims": [
+      "D6",
+      "D7"
+    ],
+    "role": "treatment",
+    "source": "github.com/SystemPromptIndex/SystemPromptIndex"
+  }
+]

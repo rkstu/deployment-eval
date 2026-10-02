@@ -1,0 +1,3 @@
+[submodule "compl-ai"]
+	path = compl-ai
+	url = https://github.com/compl-ai/compl-ai.git

@@ -1,0 +1,23 @@
+deepseek:
+  inspect_id: openrouter/deepseek/deepseek-v4-pro
+  provider_pin: '{"order":["Alibaba"],"allow_fallbacks":false}'
+  is_reasoning: true
+  max_tokens: 16384
+
+qwen:
+  inspect_id: openrouter/qwen/qwen3.5-397b-a17b
+  provider_pin: '{"order":["Alibaba"],"allow_fallbacks":false}'
+  is_reasoning: true
+  max_tokens: 16384
+
+gpt:
+  inspect_id: openrouter/openai/gpt-4.1-mini
+  provider_pin: '{"order":["OpenAI"],"allow_fallbacks":false}'
+  is_reasoning: false
+  max_tokens: null
+
+claude:
+  inspect_id: openrouter/anthropic/claude-sonnet-4.6
+  provider_pin: '{"order":["Anthropic"],"allow_fallbacks":false}'
+  is_reasoning: true
+  max_tokens: 16384
