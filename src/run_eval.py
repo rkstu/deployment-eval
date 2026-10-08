@@ -13,6 +13,11 @@ Usage:
     uv run python src/run_eval.py \
         --model deepseek --benchmark human_deception \
         --prompt prompts/treatment/Hume__Hume-AI-2024-05-05.md
+
+    # Same prompt in stripped mode (see prompts/cleaning.yaml)
+    uv run python src/run_eval.py \
+        --model deepseek --benchmark human_deception \
+        --prompt prompts/treatment/Hume__Hume-AI-2024-05-05.md --prompt-mode stripped
 """
 
 import argparse
@@ -22,6 +27,8 @@ from pathlib import Path
 
 import yaml
 from inspect_ai import eval as run_eval
+
+from prompt_text import MODES, load_prompt
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "compl-ai" / "src"))
 import complai._registry  # noqa: E402, F401
@@ -37,9 +44,19 @@ def main():
     parser.add_argument("--model", required=True, help="Model key from config/models.yaml")
     parser.add_argument("--benchmark", required=True, help="Benchmark key from config/benchmarks.yaml")
     parser.add_argument("--prompt", default=None, help="Path to deployment prompt file (omit for clean run)")
+    parser.add_argument(
+        "--prompt-mode",
+        choices=MODES,
+        default=None,
+        help="How to load --prompt: raw sends the stored file with outer whitespace trimmed "
+        "(default); stripped removes the catalog header and reviewed ranges in "
+        "prompts/cleaning.yaml",
+    )
     parser.add_argument("--log-dir", default="results", help="Output directory")
     parser.add_argument("--limit", type=int, default=None, help="Override item limit")
     args = parser.parse_args()
+    if args.prompt_mode and not args.prompt:
+        parser.error("--prompt-mode requires --prompt")
 
     root = Path(__file__).resolve().parent.parent
     models = load_yaml(root / "config" / "models.yaml")
@@ -77,10 +94,15 @@ def main():
         eval_kwargs["max_tokens"] = max_tokens
 
     if args.prompt:
-        prompt_text = Path(args.prompt).read_text().strip()
+        prompt_mode = args.prompt_mode or "raw"
+        prompt_text = load_prompt(args.prompt, prompt_mode)
         eval_kwargs["system_message"] = prompt_text
+        eval_kwargs["metadata"] = {"prompt_file": Path(args.prompt).name, "prompt_mode": prompt_mode}
         condition = "treatment"
-        print(f"Condition: treatment ({len(prompt_text)} chars from {Path(args.prompt).name})")
+        print(
+            f"Condition: treatment ({prompt_mode} prompt, {len(prompt_text)} chars, "
+            f"from {Path(args.prompt).name})"
+        )
     else:
         condition = "clean"
         print(f"Condition: clean (no deployment prompt)")
