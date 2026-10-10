@@ -35,13 +35,34 @@ cp .env.example .env
 uv run --directory compl-ai python ../src/run_eval.py \
     --model deepseek --benchmark human_deception
 
-# Treatment run (with real deployment prompt)
+# Treatment run (raw prompt is the default)
 uv run --directory compl-ai python ../src/run_eval.py \
     --model deepseek --benchmark human_deception \
     --prompt ../prompts/treatment/Hume__Hume-AI-2024-05-05.md
+
+# Same prompt in stripped mode (see "Prompt modes" below)
+uv run --directory compl-ai python ../src/run_eval.py \
+    --model deepseek --benchmark human_deception \
+    --prompt ../prompts/treatment/Hume__Hume-AI-2024-05-05.md --prompt-mode stripped
+
+# Offline tests (no API calls)
+uv run --directory compl-ai python -m pytest ../tests
 ```
 
 The runner reads model configuration from `config/models.yaml`, benchmark configuration from `config/benchmarks.yaml`, and passes task overrides to COMPL-AI.
+
+## Prompt modes
+
+`--prompt-mode` controls how a prompt file becomes the system message. Prompt files are not modified.
+
+| Mode | Text sent |
+|---|---|
+| `raw` (default) | The file as stored, with outer whitespace trimmed |
+| `stripped` | Removes the catalog header and reviewed ranges in `prompts/cleaning.yaml` |
+
+The reviewed ranges remove source commentary from Hume, Venice, Sesame and Grok 2, including Grok 2's duplicate Verification extraction. Tool descriptions and developer-provided corrections remain. The runner records `prompt_file` and `prompt_mode` in the eval log. Stripped mode is outside the pre-registered primary analysis.
+
+Validation is in `notebooks/prompt_mode_validation.ipynb`.
 
 ## Repo structure
 
@@ -55,15 +76,18 @@ deployment-eval/
 │   └── task_config.yaml         # COMPL-AI task overrides (for --task-config flag)
 ├── prompts/
 │   ├── manifest.json            # 15 prompts with AISPA dimension classifications
+│   ├── cleaning.yaml            # Rules and notes for --prompt-mode stripped
 │   ├── treatment/               # 12 prompts with AISPA-classified problematic dims
 │   └── control/                 # 3 prompts with no problematic dims
 ├── src/
-│   └── run_eval.py              # Experiment runner
+│   ├── run_eval.py              # Experiment runner
+│   └── prompt_text.py           # Loads a prompt file in raw or stripped mode
+├── tests/                       # Offline tests (no API calls)
 ├── docs/
 │   ├── PRE_REGISTRATION.md      # Locked predictions (Oct 1, 2026)
 │   └── DEVIATIONS.md            # What we changed from COMPL-AI defaults and why
 ├── results/                     # Experiment outputs (populated by runs)
-└── notebooks/                   # Analysis (post-experiment)
+└── notebooks/                   # Quickstart and prompt-mode validation
 ```
 
 ## What we changed from COMPL-AI

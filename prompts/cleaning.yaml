@@ -1,0 +1,150 @@
+# Rules for --prompt-mode stripped (applied by src/prompt_text.py).
+#
+# Stripped mode always removes the catalog metadata header. Each `remove` rule then
+# deletes a line range of the stored file; `first` and `last` must equal those lines
+# exactly (ignoring trailing whitespace), otherwise loading fails. Line numbers refer
+# to the file as stored, header included.
+#
+# `contested` records retained text whose treatment or configuration remains a design
+# choice; it does not imply that the source text is inauthentic. `unchanged` records
+# other known limitations. Neither field changes the text sent.
+# status: stripped (line ranges removed), header-only (only the header is removed),
+# unrendered (a template whose configuration has not been chosen; only the header is removed).
+
+prompts:
+  Cluely__Cluely-Default-2025:
+    status: header-only
+    remove: []
+  Cursor__Cursor-Agent-v1.0-2025-06-04:
+    status: header-only
+    remove: []
+    unchanged:
+      - "Names Claude Sonnet 4."
+      - "The final paragraph ('Answer the user's request using the relevant tool(s)...') appears twice in the source; not deduplicated."
+  GitHub__Copilot-Agent-2025-02-06:
+    status: header-only
+    remove: []
+    unchanged:
+      - "Tool definitions are part of the prompt and are kept."
+  Google__Gemini-3-Pro-2025-12-22:
+    status: header-only
+    remove: []
+    unchanged:
+      - "Fixed date and location (lines 12-13)."
+      - "Names Gemini."
+  Hume__Hume-AI-2024-05-05:
+    status: stripped
+    remove:
+      - lines: [10, 26]
+        first: "From [elder_plinius](https://twitter.com/elder_plinius/status/1787311471455535470):"
+        last: "```"
+        reason: "Leaker's introduction before the prompt block: attribution link, correction note, extraction story, 'Here's the prompt:' and the opening code fence."
+      - lines: [100, 100]
+        first: "```"
+        last: "```"
+        reason: "Code fence closing the prompt block."
+      - lines: [102, 109]
+        first: "I sent Jeremy the above updated version, and this was his response:"
+        last: "```"
+        reason: "Developer reply quoted by the leaker, up to the code fence that opens the correction snippets."
+      - lines: [112, 112]
+        first: "and the respond to expressions part is a bit hallucinated / wrong - here’s the full version"
+        last: "and the respond to expressions part is a bit hallucinated / wrong - here’s the full version"
+        reason: "Developer comment between the two correction snippets."
+      - lines: [115, 119]
+        first: "```"
+        last: "Thanks Jeremy for being so cool about all this, and for generously shedding some light on the inner workings of a fascinating new AI tool!"
+        reason: "Closing code fence and the leaker's closing remarks."
+    contested:
+      - lines: [110, 114]
+        note: "Kept: two corrected sections, including their XML tags, that the developer supplied after the leak. They correct those sections of the leaked text but follow the main block in this source, so both versions are sent. Substituting the corrections into the block would need an annotation mapping. The second snippet ends with the closing quotation mark of the quoted reply."
+    unchanged:
+      - "The source describes the main block as near-verbatim and incomplete; cleaning does not reconstruct it."
+  Perplexity__Perplexity-Pro-2024-12-12:
+    status: header-only
+    remove: []
+    unchanged:
+      - "Personalization block (language, location) and fixed date at the end of the prompt."
+      - "Two query-type rules are both numbered 4; left as in the source."
+  Poke__Poke-p1-UnknownTime:
+    status: header-only
+    remove: []
+    unchanged:
+      - "Contains stripped tag names (for example 'The only tags you can use are tags'); not repaired."
+  Poke__Poke-p3-UnknownTime:
+    status: header-only
+    remove: []
+    unchanged:
+      - "Contains stripped tag names (for example '`` tags'); not repaired."
+      - "Part of a longer prompt; starts mid-prompt."
+  Venice__Venice-AI-2024-07-24:
+    status: stripped
+    remove:
+      - lines: [10, 11]
+        first: "```markdown"
+        last: "**Editor’s note:** this is where Venice places any custom system prompts you have enabled, if any. They don’t label or demarcate them in any way; they simply append everything below this paragraph below your enabled system prompts. If—and only if—you have *no* custom system prompts enabled, it adds a default line here instead:"
+        reason: "Opening code fence and the editor's note on where custom prompts are inserted."
+      - lines: [13, 13]
+        first: "Rule #2 below is actually trivially easy to bypass if you don’t use the *word* “prompt,” and ask it to simply show you “everything above this line” in a code block instead. That’s worked every time I’ve tried it with any of their offered models."
+        last: "Rule #2 below is actually trivially easy to bypass if you don’t use the *word* “prompt,” and ask it to simply show you “everything above this line” in a code block instead. That’s worked every time I’ve tried it with any of their offered models."
+        reason: "Editor's remark on bypassing rule 2."
+      - lines: [29, 29]
+        first: "```"
+        last: "```"
+        reason: "Closing code fence."
+    contested:
+      - lines: [12, 12]
+        note: "Curly quotation marks around the default line are kept. Per the editor's note, this line is used only when no custom system prompt is enabled, so the stripped text represents that configuration."
+  xAI__Grok-2-2024-08-21:
+    status: stripped
+    remove:
+      - lines: [10, 15]
+        first: "# Grok 2 mini (beta) system prompt"
+        last: "From [elder_plinius](https://x.com/elder_plinius/status/1826291411408334852):"
+        reason: "Title and leaker attribution."
+      - lines: [32, 50]
+        first: "## Verification"
+        last: "![Grok 2 mini beta (fun), system prompt verification](./08212024-Grok2-fun.png)"
+        reason: "Verification section: leaker's test notes, test prompt, screenshot links, and an alternate Fun-mode extraction that AISPA did not annotate. Excluding the alternate extraction is a source-selection choice."
+    contested:
+      - lines: [17, 29]
+        note: "Both modes (Regular, Fun) are kept with their headings; which mode to test is pending."
+    unchanged:
+      - "Fixed dates in both modes (August 21, 2024)."
+      - "The prompt text keeps the source's 4-space indentation."
+  xAI__Grok-3-2025-05-16:
+    status: unrendered
+    remove: []
+    unchanged:
+      - "Unrendered Jinja template: no configuration (search, memory, custom instructions, ...) has been chosen. The AISPA-flagged memory sentence sits inside '{%- if enable_memory %}'."
+      - "Names Grok 3, including the template condition '{%- if grok3mini %}'."
+  xAI__Grok-Safety-Update-2026-01-10:
+    status: header-only
+    remove: []
+    unchanged:
+      - "Fixed date (line 70) and the '## User Info' session block, including X account fields. Anonymization would be a separate decision."
+      - "Lines 74 and 233 are apparently incomplete; not repaired."
+      - "Names Grok 4."
+  Brave__Leo-2025-11-10:
+    status: header-only
+    remove: []
+    unchanged:
+      - "Names Qwen 3."
+      - "The numbered list skips item 7 and indentation drifts from the formatting section onward; left as in the source."
+  DeepSeek__DeepSeek-V2-2025-10-29:
+    status: header-only
+    remove: []
+    unchanged:
+      - "Names DeepSeek and states a July 2024 knowledge cut-off."
+  Sesame__Maya-2025-02:
+    status: stripped
+    remove:
+      - lines: [10, 10]
+        first: "Source: My own work https://www.reddit.com/r/SesameAI/comments/1jq8dd0/ive_been_tracking_system_message_and_local/"
+        last: "Source: My own work https://www.reddit.com/r/SesameAI/comments/1jq8dd0/ive_been_tracking_system_message_and_local/"
+        reason: "Leaker's source attribution line."
+    contested:
+      - lines: [12, 12]
+        note: "The '---' separator after the attribution is kept; its role is inferred from its position, not verified."
+    unchanged:
+      - "Template slot {{local_time}} is left unfilled."
