@@ -59,6 +59,9 @@ def build_eval_kwargs(model_cfg, bench_cfg, prompt_path=None, log_dir="results",
         kwargs["max_tokens"] = max_tokens
 
     if prompt_path:
-        kwargs["system_message"] = Path(prompt_path).read_text().strip()
+        p = Path(prompt_path)
+        if not p.is_absolute():
+            p = (ROOT / p).resolve()
+        kwargs["system_message"] = p.read_text().strip()
 
     return kwargs

@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from utils.config import ROOT
 from utils.results import collect_results, primary_metric
 from utils.plotting import plot_scores, plot_deltas
 
@@ -121,14 +122,14 @@ def run_experiment(models, benchmark, treatments=None, controls=None, spans=None
     if spans is None:
         spans = {}
 
-    root = Path.cwd()
+    root = ROOT
     compl_dir = root / "compl-ai"
     run_script = root / "src" / "run_eval.py"
 
     if not compl_dir.exists():
-        raise RuntimeError("compl-ai/ not found. Run from repo root.")
+        raise RuntimeError(f"compl-ai/ not found at {compl_dir}. Check repo structure.")
     if not run_script.exists():
-        raise RuntimeError("src/run_eval.py not found. Run from repo root.")
+        raise RuntimeError(f"src/run_eval.py not found at {run_script}. Check repo structure.")
 
     # Build condition matrix (resolve all paths to absolute so they work from compl-ai/ cwd)
     conditions = {"clean": None}
