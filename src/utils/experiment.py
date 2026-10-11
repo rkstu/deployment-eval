@@ -130,17 +130,17 @@ def run_experiment(models, benchmark, treatments=None, controls=None, spans=None
     if not run_script.exists():
         raise RuntimeError("src/run_eval.py not found. Run from repo root.")
 
-    # Build condition matrix
+    # Build condition matrix (resolve all paths to absolute so they work from compl-ai/ cwd)
     conditions = {"clean": None}
     for name, path in (spans or {}).items():
         key = f"span_{name}" if not name.startswith("span") else name
-        conditions[key] = str(path)
+        conditions[key] = str((root / path).resolve())
     for name, path in (treatments or {}).items():
         key = f"full_{name}" if not name.startswith("full") else name
-        conditions[key] = str(path)
+        conditions[key] = str((root / path).resolve())
     for name, path in (controls or {}).items():
         key = name if "control" in name else f"control_{name}"
-        conditions[key] = str(path)
+        conditions[key] = str((root / path).resolve())
 
     total = len(models) * len(conditions)
     count = 0

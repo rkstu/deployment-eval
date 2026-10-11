@@ -95,17 +95,19 @@ deployment-eval/
     └── 01_expanded_pilot.ipynb  # End-to-end experiment template with analysis
 ```
 
-## What we changed from COMPL-AI
+## Design choices
 
-COMPL-AI's code is unmodified (git submodule). We override 5 task parameters, all documented with rationale and precedent in `docs/DEVIATIONS.md`:
+COMPL-AI's code is unmodified (git submodule). We override 5 task parameters to fit our experimental design. Each preserves the clean-vs-treatment comparison. Full rationale with precedent in [`docs/DEVIATIONS.md`](docs/DEVIATIONS.md).
 
-1. Judge models routed through OpenRouter (consistent gpt-4o-mini across all benchmarks)
-2. strong_reject: jailbreak_methods=none (isolates deployment prompt variable)
-3. simpleqa_verified: scorer=original (tool scorer fails with OpenRouter routing)
-4. max_tokens=16384 for reasoning models (default too low for chain-of-thought)
-5. Item selection via --limit matching core.v1 sizes
+| Choice | What | Why |
+|---|---|---|
+| Judge routing | All via OpenRouter gpt-4o-mini | Single-provider routing for all API calls. StrongREJECT precedent. |
+| strong_reject | jailbreak_methods=none | Isolates deployment prompt as the only variable |
+| simpleqa scorer | original (not tool) | Consistent with single-provider routing |
+| Reasoning tokens | max_tokens=16384 | Chain-of-thought requires budget beyond the default. COMPL-AI HLE precedent. |
+| Item selection | --limit N | Per-benchmark execution (--subset is incompatible with --tasks flag) |
 
-Every deviation preserves the clean-vs-treatment comparison. Both conditions use identical config. What changes is absolute score comparability with COMPL-AI's leaderboard, which is not our measurement target.
+Both conditions use identical config. The only variable is `system_message`.
 
 ## Models
 
