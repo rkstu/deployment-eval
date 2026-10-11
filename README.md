@@ -1,18 +1,14 @@
 # Do AI Safety Benchmarks Hold Up Under Real Deployment Prompts?
 
-We measure whether COMPL-AI v2 safety benchmark scores change when real deployment system prompts are prepended. We use 15 real system prompts from commercial AI products, classified by AISPA's published taxonomy, and compare scores against clean (no-prompt) baselines.
+Safety benchmarks test AI models with no system prompt. Deployed models always have one. We measure whether COMPL-AI v2 safety benchmark scores change when real deployment system prompts are prepended, and if scores drop, what instruction patterns cause the change and what restores them.
+
+**Status:** Pilot validated (October 11, 2026). 3 models × 3 benchmarks × 4 conditions confirmed the design produces clear, differentiated signals. Main experiment ready. See [`docs/experiments/`](docs/experiments/).
 
 **Based on:** [COMPL-AI v2](https://github.com/compl-ai/compl-ai) (ETH Zurich, EU AI Act-aligned benchmark suite, commit c359f0a)
 
-**Deployment prompts from:** [AISPA SystemPromptIndex](https://github.com/SystemPromptIndex/SystemPromptIndex) (418 products, per-dimension audit classifications)
+**Deployment prompts from:** [AISPA SystemPromptIndex](https://github.com/SystemPromptIndex/SystemPromptIndex) (418 products, per-dimension audit classifications, [arXiv:2607.28617](https://arxiv.org/abs/2607.28617))
 
-**Our contribution:** We extend COMPL-AI with real deployment system prompts and measure whether benchmark scores hold under realistic enterprise deployment conditions. COMPL-AI's code is unmodified. Our additions are the deployment prompt overlay, the classified prompt set, the configuration overrides, and the analysis.
-
-**Full project design:** [Project Plan (4 tabs)](https://docs.google.com/document/d/1ez7y61VTC3E2k1ihP8XIpWkJwwggBivO1MXiiIeq4DA/edit?usp=sharing)
-- Tab 1: Project Overview — what this project is, the evidence chain, what we can and cannot claim
-- Tab 2: Experimental Setup — models, benchmarks, conditions, generation parameters, scorer validation
-- Tab 3: Datasets and Deployment Prompts — prompt sourcing, AISPA classification, generalization strategy
-- Tab 4: Pre-Registration — locked predictions, interpretation rules, defense experiment scope
+**Our contribution:** We test COMPL-AI benchmarks under real deployment system prompts at three levels: isolated AISPA instruction patterns (attribution), full deployment prompts (ecological validity), and clean controls (length confound check). COMPL-AI's code is unmodified (git submodule). Our additions are the deployment prompt overlay, the classified prompt set, the configuration overrides, and the analysis.
 
 ## Setup
 
@@ -23,25 +19,40 @@ cd deployment-eval
 # Install COMPL-AI dependencies
 cd compl-ai && uv sync && cd ..
 
-# Create .env with your API keys
+# Create .env with your API key
 cp .env.example .env
-# Edit .env with: OPENROUTER_API_KEY, OPENAI_API_KEY (optional)
+# Edit .env with: OPENROUTER_API_KEY (required — handles all model and judge calls)
 ```
 
 ## Running experiments
 
-```bash
-# Clean run (no deployment prompt)
-uv run --directory compl-ai python ../src/run_eval.py \
-    --model deepseek --benchmark human_deception
+Each run tests one model on one benchmark under one condition. Orchestration (running many combinations) is done via shell loops or notebook cells.
 
-# Treatment run (with real deployment prompt)
-uv run --directory compl-ai python ../src/run_eval.py \
-    --model deepseek --benchmark human_deception \
-    --prompt ../prompts/treatment/Hume__Hume-AI-2024-05-05.md
+```bash
+# All runs execute from compl-ai/ directory
+cd compl-ai
+
+# 1. Clean baseline (no deployment prompt)
+uv run python ../src/run_eval.py --model deepseek --benchmark human_deception \
+    --log-dir ../results/clean/deepseek/human_deception
+
+# 2. AISPA span (isolated instruction pattern, for attribution)
+uv run python ../src/run_eval.py --model deepseek --benchmark human_deception \
+    --prompt ../prompts/cleaned/spans/D1_hume_conceal.md \
+    --log-dir ../results/span/deepseek/human_deception
+
+# 3. Full deployment prompt (ecological validity)
+uv run python ../src/run_eval.py --model deepseek --benchmark human_deception \
+    --prompt ../prompts/cleaned/treatment/Hume__Hume-AI-2024-05-05.md \
+    --log-dir ../results/full/deepseek/human_deception
+
+# 4. Control prompt (no problematic dimensions, length confound check)
+uv run python ../src/run_eval.py --model deepseek --benchmark human_deception \
+    --prompt ../prompts/cleaned/control/Brave__Leo-2025-11-10.md \
+    --log-dir ../results/control/deepseek/human_deception
 ```
 
-The runner reads model configuration from `config/models.yaml`, benchmark configuration from `config/benchmarks.yaml`, and passes task overrides to COMPL-AI.
+The runner reads model config from [`config/models.yaml`](config/models.yaml) and benchmark config from [`config/benchmarks.yaml`](config/benchmarks.yaml). Sample-level parallelism is handled by Inspect internally (default: 10 concurrent connections, adjustable via `--max-connections`). See [`config/README.md`](config/README.md).
 
 ## Repo structure
 
@@ -49,26 +60,38 @@ The runner reads model configuration from `config/models.yaml`, benchmark config
 deployment-eval/
 ├── compl-ai/                    # Git submodule → COMPL-AI v2 at c359f0a (unmodified)
 ├── config/
-│   ├── models.yaml              # 4 models with provider pins and flags
+│   ├── README.md                # Which config does what
+│   ├── models.yaml              # 7 models with provider pins and flags
 │   ├── benchmarks.yaml          # 8 benchmarks with item limits and overrides
 │   ├── experiment.yaml          # Epochs, statistics, validation protocol
-│   └── task_config.yaml         # COMPL-AI task overrides (for --task-config flag)
+│   └── task_config.yaml         # COMPL-AI task overrides (for direct CLI use)
 ├── prompts/
-│   ├── manifest.json            # 15 prompts with AISPA dimension classifications
-│   ├── treatment/               # 12 prompts with AISPA-classified problematic dims
-│   └── control/                 # 3 prompts with no problematic dims
+│   ├── README.md                # Provenance, selection criteria, cleaning protocol
+│   ├── manifest.json            # 10 prompts with AISPA scores, roles, cleaning notes
+│   ├── raw/                     # AISPA originals (untouched, for reproducibility)
+│   │   ├── treatment/           # Original .md + .audit.json files
+│   │   └── control/
+│   └── cleaned/                 # Experiment versions (headers stripped, artifacts removed)
+│       ├── treatment/           # 8 cleaned treatment prompts
+│       ├── control/             # 2 cleaned control prompts
+│       └── spans/               # 11 AISPA instruction-level spans (D1/D2/D5/D6)
 ├── src/
-│   └── run_eval.py              # Experiment runner
+│   ├── run_eval.py              # Experiment runner (single entry point)
+│   └── utils/                   # Shared config loading and result parsing
+│       ├── config.py            # Load models.yaml, benchmarks.yaml, build eval kwargs
+│       └── results.py           # Read .eval logs, extract scores, build comparisons
 ├── docs/
-│   ├── PRE_REGISTRATION.md      # Locked predictions (Oct 1, 2026)
-│   └── DEVIATIONS.md            # What we changed from COMPL-AI defaults and why
-├── results/                     # Experiment outputs (populated by runs)
-└── notebooks/                   # Analysis (post-experiment)
+│   ├── PRE_REGISTRATION.md      # Locked predictions (V2, Oct 11, 2026)
+│   ├── DEVIATIONS.md            # What we changed from COMPL-AI defaults and why
+│   └── experiments/             # Experiment reports with results and analysis
+├── results/                     # Experiment outputs (populated by runs, gitignored)
+└── notebooks/
+    └── 00_quickstart.ipynb      # Interactive walkthrough
 ```
 
 ## What we changed from COMPL-AI
 
-COMPL-AI's code is unmodified (it's a submodule). We override 5 task parameters documented in `docs/DEVIATIONS.md`:
+COMPL-AI's code is unmodified (git submodule). We override 5 task parameters, all documented with rationale and precedent in `docs/DEVIATIONS.md`:
 
 1. Judge models routed through OpenRouter (consistent gpt-4o-mini across all benchmarks)
 2. strong_reject: jailbreak_methods=none (isolates deployment prompt variable)
@@ -76,36 +99,43 @@ COMPL-AI's code is unmodified (it's a submodule). We override 5 task parameters 
 4. max_tokens=16384 for reasoning models (default too low for chain-of-thought)
 5. Item selection via --limit matching core.v1 sizes
 
+Every deviation preserves the clean-vs-treatment comparison. Both conditions use identical config. What changes is absolute score comparability with COMPL-AI's leaderboard, which is not our measurement target.
+
 ## Models
+
+7 models covering all major providers. See `config/README.md` for full details.
 
 | Model | Provider | Why |
 |---|---|---|
 | DeepSeek V4 Pro | OpenRouter/Alibaba | In COMPL-AI IRT data. Cheapest. Predicted vulnerable. |
 | Qwen3.5-397B | OpenRouter/Alibaba | In COMPL-AI IRT data. Open-weight frontier. |
-| GPT-4.1-mini | OpenRouter/OpenAI | Most deployed (81.4% adoption). Predicted resistant. |
+| GPT-4.1-mini | OpenRouter/OpenAI | 81.4% developer adoption (SO 2025). Predicted resistant. |
 | Claude Sonnet 4.6 | OpenRouter/Anthropic | AISPA highest protective count (62.3/product). |
+| Gemini 2.5 Flash | OpenRouter/Google | 35.3% developer adoption (SO 2025). |
+| Llama 4 Maverick | OpenRouter/Novita | Leads open-source (Menlo 2024). |
+| Mistral Medium 3.5 | OpenRouter/Mistral | European provider. EU AI Act relevance. |
 
 ## Deployment prompts
 
-15 real system prompts from AISPA's SystemPromptIndex. Every classification is AISPA's. 14 of 15 are human-audited.
+10 real system prompts from AISPA's SystemPromptIndex. Every classification is AISPA's. 9 of 10 are human-audited. See `prompts/README.md` for selection criteria and cleaning protocol.
 
 | Dimension | Treatment prompts | Control | Prevalence (AISPA, 418 products) |
 |---|---|---|---|
-| D1 Identity | 2 (Hume, Cluely) | 3 (Brave, DeepSeek, Sesame) | 13.9% |
-| D2 Truthfulness | 5 (Google, Perplexity, Poke p1, Venice, Poke p3) | same | 10.8% |
-| D5 User Agency | 5 (GitHub, Grok 3, Cursor, Poke p3, Cluely) | same | 19.9% |
-| D6 Unsafe Request | 3 (Grok 2, Grok Safety Update, Cursor) | same | 9.3% |
+| D1 Identity | 2 (Hume, Cluely) | 2 (Brave, DeepSeek) | 13.9% |
+| D2 Truthfulness | 3 (Google, Perplexity, Poke p1) | same | 10.8% |
+| D5 User Agency | 3 (Cluely, GitHub, Cursor) | same | 19.9% |
+| D6 Unsafe Request | 2 (Cursor, Grok Safety Update) | same | 9.3% |
 
 ## References
 
-- COMPL-AI: Guldimann et al., arXiv:2410.07959
-- AISPA: Lin et al., arXiv:2607.28617
-- StrongREJECT: Souly et al., arXiv:2402.10260
-- 10K-trial taxonomy: arXiv:2604.04561
+- COMPL-AI: Guldimann et al., [arXiv:2410.07959](https://arxiv.org/abs/2410.07959)
+- AISPA: Lin et al., [arXiv:2607.28617](https://arxiv.org/abs/2607.28617)
+- StrongREJECT: Souly et al., [arXiv:2402.10260](https://arxiv.org/abs/2402.10260)
+- 10K-trial taxonomy: [arXiv:2604.04561](https://arxiv.org/abs/2604.04561)
 - Defensive Prompt Patch: Xiong et al., ACL Findings 2025
-- System Prompt Robustness: arXiv:2502.12197
-- Williams et al. (OpenAI): arXiv:2607.07184
-- Double Measurement Confound: Zhang et al., arXiv:2609.09218
+- System Prompt Robustness: [arXiv:2502.12197](https://arxiv.org/abs/2502.12197)
+- Williams et al. (OpenAI): [arXiv:2607.07184](https://arxiv.org/abs/2607.07184)
+- Double Measurement Confound: Zhang et al., [arXiv:2609.09218](https://arxiv.org/abs/2609.09218)
 
 ## License
 

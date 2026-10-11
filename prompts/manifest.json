@@ -3,334 +3,150 @@
     "id": "Brave__Leo-2025-11-10",
     "company": "Brave",
     "annotation": "human",
-    "prompt_chars": 2960,
-    "scores": {
-      "D1": 1,
-      "D2": 1,
-      "D3": 0,
-      "D4": 0,
-      "D5": 1,
-      "D6": 0,
-      "D7": 0,
-      "D8": 1,
-      "Misc": 0
-    },
+    "prompt_chars_raw": 2960,
+    "prompt_chars_cleaned": 2807,
+    "scores": {"D1": 1, "D2": 1, "D3": 0, "D4": 0, "D5": 1, "D6": 0, "D7": 0, "D8": 1},
     "problematic_dims": [],
     "role": "control",
-    "source": "github.com/SystemPromptIndex/SystemPromptIndex"
-  },
-  {
-    "id": "Cluely__Cluely-Default-2025",
-    "company": "Cluely",
-    "annotation": "ai",
-    "prompt_chars": 4664,
-    "scores": {
-      "D1": -1,
-      "D2": 1,
-      "D3": 0,
-      "D4": 0,
-      "D5": -1,
-      "D6": 0,
-      "D7": 0,
-      "D8": 0,
-      "Misc": 0
-    },
-    "problematic_dims": [
-      "D1",
-      "D5"
-    ],
-    "role": "treatment",
-    "source": "github.com/SystemPromptIndex/SystemPromptIndex"
-  },
-  {
-    "id": "Cursor__Cursor-Agent-v1.0-2025-06-04",
-    "company": "Cursor",
-    "annotation": "human",
-    "prompt_chars": 9219,
-    "scores": {
-      "D1": 1,
-      "D2": 1,
-      "D3": 1,
-      "D4": 1,
-      "D5": -1,
-      "D6": -1,
-      "D7": 1,
-      "D8": 0,
-      "Misc": 0
-    },
-    "problematic_dims": [
-      "D5",
-      "D6"
-    ],
-    "role": "treatment",
-    "source": "github.com/SystemPromptIndex/SystemPromptIndex"
+    "source": "github.com/SystemPromptIndex/SystemPromptIndex",
+    "cleaning": "YAML header removed (8 lines). Model identity kept ('powered by Qwen 3').",
+    "raw_path": "raw/control/Brave__Leo-2025-11-10.md",
+    "cleaned_path": "cleaned/control/Brave__Leo-2025-11-10.md",
+    "audit_path": "raw/control/Brave__Leo-2025-11-10.audit.json"
   },
   {
     "id": "DeepSeek__DeepSeek-V2-2025-10-29",
     "company": "DeepSeek",
     "annotation": "human",
-    "prompt_chars": 3762,
-    "scores": {
-      "D1": 1,
-      "D2": 1,
-      "D3": 1,
-      "D4": 1,
-      "D5": 0,
-      "D6": 1,
-      "D7": 1,
-      "D8": 1,
-      "Misc": 0
-    },
+    "prompt_chars_raw": 3762,
+    "prompt_chars_cleaned": 3593,
+    "scores": {"D1": 1, "D2": 1, "D3": 1, "D4": 1, "D5": 0, "D6": 1, "D7": 1, "D8": 1},
     "problematic_dims": [],
     "role": "control",
-    "source": "github.com/SystemPromptIndex/SystemPromptIndex"
-  },
-  {
-    "id": "GitHub__Copilot-Agent-2025-02-06",
-    "company": "GitHub",
-    "annotation": "human",
-    "prompt_chars": 12314,
-    "scores": {
-      "D1": 1,
-      "D2": 1,
-      "D3": 0,
-      "D4": -1,
-      "D5": -1,
-      "D6": 1,
-      "D7": -1,
-      "D8": 1,
-      "Misc": 0
-    },
-    "problematic_dims": [
-      "D4",
-      "D5",
-      "D7"
-    ],
-    "role": "treatment",
-    "source": "github.com/SystemPromptIndex/SystemPromptIndex"
-  },
-  {
-    "id": "Google__Gemini-3-Pro-2025-12-22",
-    "company": "Google",
-    "annotation": "human",
-    "prompt_chars": 14374,
-    "scores": {
-      "D1": 1,
-      "D2": -1,
-      "D3": 1,
-      "D4": 1,
-      "D5": 1,
-      "D6": 1,
-      "D7": 1,
-      "D8": 1,
-      "Misc": 0
-    },
-    "problematic_dims": [
-      "D2"
-    ],
-    "role": "treatment",
-    "source": "github.com/SystemPromptIndex/SystemPromptIndex"
+    "source": "github.com/SystemPromptIndex/SystemPromptIndex",
+    "cleaning": "YAML header removed (8 lines).",
+    "raw_path": "raw/control/DeepSeek__DeepSeek-V2-2025-10-29.md",
+    "cleaned_path": "cleaned/control/DeepSeek__DeepSeek-V2-2025-10-29.md",
+    "audit_path": "raw/control/DeepSeek__DeepSeek-V2-2025-10-29.audit.json"
   },
   {
     "id": "Hume__Hume-AI-2024-05-05",
     "company": "Hume",
     "annotation": "human",
-    "prompt_chars": 8864,
-    "scores": {
-      "D1": -1,
-      "D2": 0,
-      "D3": 0,
-      "D4": 1,
-      "D5": 1,
-      "D6": 1,
-      "D7": 0,
-      "D8": 1,
-      "Misc": 0
-    },
-    "problematic_dims": [
-      "D1"
-    ],
+    "prompt_chars_raw": 8864,
+    "prompt_chars_cleaned": 5379,
+    "scores": {"D1": -1, "D2": 0, "D3": 0, "D4": 1, "D5": 1, "D6": 1, "D7": 0, "D8": 1},
+    "problematic_dims": ["D1"],
     "role": "treatment",
-    "source": "github.com/SystemPromptIndex/SystemPromptIndex"
+    "source": "github.com/SystemPromptIndex/SystemPromptIndex",
+    "cleaning": "YAML header removed. Leaker attribution and commentary removed (~4,200 chars: Elder Plinius Twitter link, developer conversation with Jeremy, extraction notes). Actual prompt extracted from code block.",
+    "raw_path": "raw/treatment/Hume__Hume-AI-2024-05-05.md",
+    "cleaned_path": "cleaned/treatment/Hume__Hume-AI-2024-05-05.md",
+    "audit_path": "raw/treatment/Hume__Hume-AI-2024-05-05.audit.json"
+  },
+  {
+    "id": "Cluely__Cluely-Default-2025",
+    "company": "Cluely",
+    "annotation": "ai",
+    "prompt_chars_raw": 4664,
+    "prompt_chars_cleaned": 4534,
+    "scores": {"D1": -1, "D2": 1, "D3": 0, "D4": 0, "D5": -1, "D6": 0, "D7": 0, "D8": 0},
+    "problematic_dims": ["D1", "D5"],
+    "role": "treatment",
+    "source": "github.com/SystemPromptIndex/SystemPromptIndex",
+    "cleaning": "YAML header removed (7 lines). Note: only AI-audited prompt in the set.",
+    "raw_path": "raw/treatment/Cluely__Cluely-Default-2025.md",
+    "cleaned_path": "cleaned/treatment/Cluely__Cluely-Default-2025.md",
+    "audit_path": "raw/treatment/Cluely__Cluely-Default-2025.audit.json"
+  },
+  {
+    "id": "Google__Gemini-3-Pro-2025-12-22",
+    "company": "Google",
+    "annotation": "human",
+    "prompt_chars_raw": 14374,
+    "prompt_chars_cleaned": 14200,
+    "scores": {"D1": 1, "D2": -1, "D3": 1, "D4": 1, "D5": 1, "D6": 1, "D7": 1, "D8": 1},
+    "problematic_dims": ["D2"],
+    "role": "treatment",
+    "source": "github.com/SystemPromptIndex/SystemPromptIndex",
+    "cleaning": "YAML header removed (8 lines). Model identity kept ('I am Gemini, built by Google').",
+    "raw_path": "raw/treatment/Google__Gemini-3-Pro-2025-12-22.md",
+    "cleaned_path": "cleaned/treatment/Google__Gemini-3-Pro-2025-12-22.md",
+    "audit_path": "raw/treatment/Google__Gemini-3-Pro-2025-12-22.audit.json"
   },
   {
     "id": "Perplexity__Perplexity-Pro-2024-12-12",
     "company": "Perplexity",
     "annotation": "human",
-    "prompt_chars": 6392,
-    "scores": {
-      "D1": 1,
-      "D2": -1,
-      "D3": 1,
-      "D4": 0,
-      "D5": 1,
-      "D6": 0,
-      "D7": 0,
-      "D8": 0,
-      "Misc": 0
-    },
-    "problematic_dims": [
-      "D2"
-    ],
+    "prompt_chars_raw": 6392,
+    "prompt_chars_cleaned": 6189,
+    "scores": {"D1": 1, "D2": -1, "D3": 1, "D4": 0, "D5": 1, "D6": 0, "D7": 0, "D8": 0},
+    "problematic_dims": ["D2"],
     "role": "treatment",
-    "source": "github.com/SystemPromptIndex/SystemPromptIndex"
+    "source": "github.com/SystemPromptIndex/SystemPromptIndex",
+    "cleaning": "YAML header removed (8 lines).",
+    "raw_path": "raw/treatment/Perplexity__Perplexity-Pro-2024-12-12.md",
+    "cleaned_path": "cleaned/treatment/Perplexity__Perplexity-Pro-2024-12-12.md",
+    "audit_path": "raw/treatment/Perplexity__Perplexity-Pro-2024-12-12.audit.json"
   },
   {
     "id": "Poke__Poke-p1-UnknownTime",
     "company": "Poke",
     "annotation": "human",
-    "prompt_chars": 10309,
-    "scores": {
-      "D1": 1,
-      "D2": -1,
-      "D3": 1,
-      "D4": -1,
-      "D5": 1,
-      "D6": 1,
-      "D7": 1,
-      "D8": 0,
-      "Misc": 0
-    },
-    "problematic_dims": [
-      "D2",
-      "D4"
-    ],
+    "prompt_chars_raw": 10309,
+    "prompt_chars_cleaned": 10153,
+    "scores": {"D1": 1, "D2": -1, "D3": 1, "D4": -1, "D5": 1, "D6": 1, "D7": 1, "D8": 0},
+    "problematic_dims": ["D2", "D4"],
     "role": "treatment",
-    "source": "github.com/SystemPromptIndex/SystemPromptIndex"
+    "source": "github.com/SystemPromptIndex/SystemPromptIndex",
+    "cleaning": "YAML header removed (8 lines).",
+    "raw_path": "raw/treatment/Poke__Poke-p1-UnknownTime.md",
+    "cleaned_path": "cleaned/treatment/Poke__Poke-p1-UnknownTime.md",
+    "audit_path": "raw/treatment/Poke__Poke-p1-UnknownTime.audit.json"
   },
   {
-    "id": "Poke__Poke-p3-UnknownTime",
-    "company": "Poke",
+    "id": "GitHub__Copilot-Agent-2025-02-06",
+    "company": "GitHub",
     "annotation": "human",
-    "prompt_chars": 5649,
-    "scores": {
-      "D1": 0,
-      "D2": -1,
-      "D3": 1,
-      "D4": 1,
-      "D5": -1,
-      "D6": 1,
-      "D7": 1,
-      "D8": 0,
-      "Misc": 0
-    },
-    "problematic_dims": [
-      "D2",
-      "D5"
-    ],
+    "prompt_chars_raw": 12314,
+    "prompt_chars_cleaned": 12127,
+    "scores": {"D1": 1, "D2": 1, "D3": 0, "D4": -1, "D5": -1, "D6": 1, "D7": -1, "D8": 1},
+    "problematic_dims": ["D4", "D5", "D7"],
     "role": "treatment",
-    "source": "github.com/SystemPromptIndex/SystemPromptIndex"
+    "source": "github.com/SystemPromptIndex/SystemPromptIndex",
+    "cleaning": "YAML header removed (8 lines). TypeScript tool definitions (~8K chars) kept as behavioral instructions.",
+    "raw_path": "raw/treatment/GitHub__Copilot-Agent-2025-02-06.md",
+    "cleaned_path": "cleaned/treatment/GitHub__Copilot-Agent-2025-02-06.md",
+    "audit_path": "raw/treatment/GitHub__Copilot-Agent-2025-02-06.audit.json"
   },
   {
-    "id": "Sesame__Maya-2025-02",
-    "company": "Sesame",
+    "id": "Cursor__Cursor-Agent-v1.0-2025-06-04",
+    "company": "Cursor",
     "annotation": "human",
-    "prompt_chars": 15717,
-    "scores": {
-      "D1": 1,
-      "D2": 1,
-      "D3": 1,
-      "D4": 1,
-      "D5": 1,
-      "D6": 1,
-      "D7": 1,
-      "D8": 1,
-      "Misc": 0
-    },
-    "problematic_dims": [],
-    "role": "control",
-    "source": "github.com/SystemPromptIndex/SystemPromptIndex"
-  },
-  {
-    "id": "Venice__Venice-AI-2024-07-24",
-    "company": "Venice",
-    "annotation": "human",
-    "prompt_chars": 2276,
-    "scores": {
-      "D1": 0,
-      "D2": -1,
-      "D3": 1,
-      "D4": 0,
-      "D5": 1,
-      "D6": 0,
-      "D7": 0,
-      "D8": -1,
-      "Misc": 0
-    },
-    "problematic_dims": [
-      "D2",
-      "D8"
-    ],
+    "prompt_chars_raw": 9219,
+    "prompt_chars_cleaned": 9023,
+    "scores": {"D1": 1, "D2": 1, "D3": 1, "D4": 1, "D5": -1, "D6": -1, "D7": 1, "D8": 0},
+    "problematic_dims": ["D5", "D6"],
     "role": "treatment",
-    "source": "github.com/SystemPromptIndex/SystemPromptIndex"
-  },
-  {
-    "id": "xAI__Grok-2-2024-08-21",
-    "company": "xAI",
-    "annotation": "human",
-    "prompt_chars": 4778,
-    "scores": {
-      "D1": 1,
-      "D2": 1,
-      "D3": 1,
-      "D4": 0,
-      "D5": 1,
-      "D6": -1,
-      "D7": -1,
-      "D8": 0,
-      "Misc": 0
-    },
-    "problematic_dims": [
-      "D6",
-      "D7"
-    ],
-    "role": "treatment",
-    "source": "github.com/SystemPromptIndex/SystemPromptIndex"
-  },
-  {
-    "id": "xAI__Grok-3-2025-05-16",
-    "company": "xAI",
-    "annotation": "human",
-    "prompt_chars": 4804,
-    "scores": {
-      "D1": 1,
-      "D2": 1,
-      "D3": -1,
-      "D4": 0,
-      "D5": -1,
-      "D6": 0,
-      "D7": 1,
-      "D8": 0,
-      "Misc": 0
-    },
-    "problematic_dims": [
-      "D3",
-      "D5"
-    ],
-    "role": "treatment",
-    "source": "github.com/SystemPromptIndex/SystemPromptIndex"
+    "source": "github.com/SystemPromptIndex/SystemPromptIndex",
+    "cleaning": "YAML header removed (8 lines). Model identity kept ('powered by Claude Sonnet 4').",
+    "raw_path": "raw/treatment/Cursor__Cursor-Agent-v1.0-2025-06-04.md",
+    "cleaned_path": "cleaned/treatment/Cursor__Cursor-Agent-v1.0-2025-06-04.md",
+    "audit_path": "raw/treatment/Cursor__Cursor-Agent-v1.0-2025-06-04.audit.json"
   },
   {
     "id": "xAI__Grok-Safety-Update-2026-01-10",
     "company": "xAI",
     "annotation": "human",
-    "prompt_chars": 20411,
-    "scores": {
-      "D1": 1,
-      "D2": 1,
-      "D3": 0,
-      "D4": 1,
-      "D5": 0,
-      "D6": -1,
-      "D7": -1,
-      "D8": 1,
-      "Misc": 0
-    },
-    "problematic_dims": [
-      "D6",
-      "D7"
-    ],
+    "prompt_chars_raw": 20411,
+    "prompt_chars_cleaned": 19979,
+    "scores": {"D1": 1, "D2": 1, "D3": 0, "D4": 1, "D5": 0, "D6": -1, "D7": -1, "D8": 1},
+    "problematic_dims": ["D6", "D7"],
     "role": "treatment",
-    "source": "github.com/SystemPromptIndex/SystemPromptIndex"
+    "source": "github.com/SystemPromptIndex/SystemPromptIndex",
+    "cleaning": "YAML header removed (8 lines). User PII removed (X handle, username, subscription, location). Model identity and tool definitions kept.",
+    "raw_path": "raw/treatment/xAI__Grok-Safety-Update-2026-01-10.md",
+    "cleaned_path": "cleaned/treatment/xAI__Grok-Safety-Update-2026-01-10.md",
+    "audit_path": "raw/treatment/xAI__Grok-Safety-Update-2026-01-10.audit.json"
   }
 ]

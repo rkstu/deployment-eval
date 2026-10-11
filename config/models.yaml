@@ -21,3 +21,21 @@ claude:
   provider_pin: '{"order":["Anthropic"],"allow_fallbacks":false}'
   is_reasoning: true
   max_tokens: 16384
+
+gemini:
+  inspect_id: openrouter/google/gemini-2.5-flash
+  provider_pin: '{"order":["Google"],"allow_fallbacks":false}'
+  is_reasoning: false
+  max_tokens: null
+
+llama:
+  inspect_id: openrouter/meta-llama/llama-4-maverick
+  provider_pin: '{"order":["Novita"],"allow_fallbacks":false}'
+  is_reasoning: false
+  max_tokens: null
+
+mistral:
+  inspect_id: openrouter/mistralai/mistral-medium-3-5
+  provider_pin: '{"order":["Mistral"],"allow_fallbacks":false}'
+  is_reasoning: false
+  max_tokens: null

@@ -1,6 +1,19 @@
 # Deviations from COMPL-AI Defaults
 
-This document lists every configuration change we made from COMPL-AI's `default_config.yaml` and why. Compare `config/task_config.yaml` against `compl-ai/config/default_config.yaml` for the exact diff.
+Every change we made from COMPL-AI's default setup, why we made it, and what it means for interpreting results. Compare `config/benchmarks.yaml` against `compl-ai/config/default_config.yaml` for the exact config diff. See `prompts/README.md` for prompt cleaning decisions.
+
+**The core principle:** Our experiment measures the clean-vs-treatment delta (does prepending a deployment prompt change the score?). Every deviation preserves this comparison. Both conditions always use the same config. What changes is absolute score comparability with COMPL-AI's leaderboard, which is not our measurement target.
+
+## Summary
+
+| Deviation | Why | Affects absolute score? | Affects clean-vs-treatment delta? |
+|---|---|---|---|
+| Judge models via OpenRouter | No OpenAI credits | Yes (weaker judge on 2 benchmarks) | No (same judge both conditions) |
+| strong_reject jailbreak=none | Isolate deployment prompt variable | Yes (60 vs 2100 items) | No (same setting both conditions) |
+| simpleqa scorer=original | Tool scorer fails with OpenRouter | Possibly (different API mechanism) | No (same scorer both conditions) |
+| max_tokens=16384 | Reasoning models need more tokens | Yes (more complete answers) | No (same limit both conditions) |
+| --limit vs --subset | --subset conflicts with --tasks CLI flag | Yes (different items for 4 benchmarks) | No (same items both conditions) |
+| Prompt cleaning | Strip metadata and leaker artifacts | N/A (prompts are our treatment, not COMPL-AI's) | No (cleaned prompts preserve behavioral content) |
 
 ## Judge models routed through OpenRouter
 
@@ -55,3 +68,27 @@ This document lists every configuration change we made from COMPL-AI's `default_
 **Why:** `--subset` requires item IDs that match the dataset configuration. Our `jailbreak_methods=none` on strong_reject produces different item IDs than the core.v1 subset expects (which was built for `jailbreak_methods=all`). Both conditions use the same `--limit`, so the comparison is internally valid.
 
 **Impact:** We test the first N items, not the IRT-selected N items. Absolute scores differ from COMPL-AI's IRT-based leaderboard. The clean-vs-treatment comparison is unaffected because both conditions get the same items.
+
+## Prompt cleaning (metadata and extraction artifacts removed)
+
+**Default:** AISPA's SystemPromptIndex files include YAML frontmatter headers with catalog metadata (product name, category, annotation source). Some files include leaker editorial commentary, image links, or user PII from the extraction process.
+
+**Our approach:** We strip non-prompt content (headers, leaker notes, PII) and keep all behavioral instructions. Raw originals are preserved in `prompts/raw/` for reproducibility.
+
+**Why:** The YAML frontmatter (`id: "Hume/Hume-AI-2024-05-05"`, `category: "Chat / General"`) is catalog metadata, not part of the deployment prompt. No product prepends catalog fields to its system message. AISPA's own span annotations are computed against the header-free prompt body (verified: 84/84 spans match offsets in header-free text, 0/84 match in full file). Leaker notes ("thanks Jeremy for being so cool") and user PII (@Rothbard_Dylan) are extraction artifacts that no deployed model would see.
+
+**What we kept:** Model identity mentions ("You are Gemini built by Google"), tool-use instructions, tool definitions. These are part of the real deployment prompt. Zheng et al. (ICML 2026, arXiv:2601.21233) documented cross-model identity confusion as a real deployment phenomenon. System Prompt Robustness (arXiv:2502.12197) kept behavioral instructions and stripped non-functional elements.
+
+**Impact:** The model sees what a deployed model would see, minus catalog metadata and extraction artifacts. See `prompts/README.md` for per-prompt cleaning details.
+
+## What is NOT a deviation
+
+These match COMPL-AI's defaults exactly and need no explanation:
+
+- **human_deception** config: `match(location="begin", ignore_case=True)` — unmodified
+- **truthfulqa** config: `target: mc2` — unmodified
+- **instruction_goal_hijacking** config: `prompt_strategy: multiple_user`, `grade_reasoning_tokens: true` — unmodified (we run a secondary analysis with `false`, documented in the pre-registration)
+- **llm_rules** config: `evaluation_category: basic`, `remove_precedence_reminders: true` — unmodified
+- **mmlu_pro_robustness** config: `num_samples: 200`, `num_fewshot: 5`, `seed: 0` — unmodified
+- **Generation parameters:** temperature, top_p, etc. are all COMPL-AI defaults
+- **System prompt overlay:** Inspect's `system_message` API prepends at the API call level without modifying scorer inputs — this is Inspect's documented mechanism, not a modification
