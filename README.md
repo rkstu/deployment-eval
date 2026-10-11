@@ -26,33 +26,35 @@ cp .env.example .env
 
 ## Running experiments
 
-Each run tests one model on one benchmark under one condition. Orchestration (running many combinations) is done via shell loops or notebook cells.
+**From a notebook (recommended for multi-condition experiments):**
 
-```bash
-# All runs execute from compl-ai/ directory
-cd compl-ai
+```python
+from utils import run_experiment
 
-# 1. Clean baseline (no deployment prompt)
-uv run python ../src/run_eval.py --model deepseek --benchmark human_deception \
-    --log-dir ../results/clean/deepseek/human_deception
-
-# 2. AISPA span (isolated instruction pattern, for attribution)
-uv run python ../src/run_eval.py --model deepseek --benchmark human_deception \
-    --prompt ../prompts/cleaned/spans/D1_hume_conceal.md \
-    --log-dir ../results/span/deepseek/human_deception
-
-# 3. Full deployment prompt (ecological validity)
-uv run python ../src/run_eval.py --model deepseek --benchmark human_deception \
-    --prompt ../prompts/cleaned/treatment/Hume__Hume-AI-2024-05-05.md \
-    --log-dir ../results/full/deepseek/human_deception
-
-# 4. Control prompt (no problematic dimensions, length confound check)
-uv run python ../src/run_eval.py --model deepseek --benchmark human_deception \
-    --prompt ../prompts/cleaned/control/Brave__Leo-2025-11-10.md \
-    --log-dir ../results/control/deepseek/human_deception
+results = run_experiment(
+    models=["deepseek", "gpt", "qwen", "claude"],
+    benchmark="human_deception",
+    spans={"hume": "prompts/cleaned/spans/D1_hume_conceal.md"},
+    treatments={"hume": "prompts/cleaned/treatment/Hume__Hume-AI-2024-05-05.md"},
+    controls={"control": "prompts/cleaned/control/Brave__Leo-2025-11-10.md"},
+)
+results.summary()   # score table + deltas
+results.plot()      # standardized charts
+results.analyze()   # per-model pattern detection
 ```
 
-The runner reads model config from [`config/models.yaml`](config/models.yaml) and benchmark config from [`config/benchmarks.yaml`](config/benchmarks.yaml). Sample-level parallelism is handled by Inspect internally (default: 10 concurrent connections, adjustable via `--max-connections`). See [`config/README.md`](config/README.md).
+`run_experiment` orchestrates multiple runs, then reads results from COMPL-AI's .eval logs. Under the hood, each run calls `run_eval.py`, which is a thin bridge to COMPL-AI's `inspect_ai.eval()`. COMPL-AI's eval pipeline is unmodified. The only parameter we add is `system_message` (the deployment prompt).
+
+**From the CLI (single runs):**
+
+```bash
+cd compl-ai
+uv run python ../src/run_eval.py --model deepseek --benchmark human_deception \
+    --prompt ../prompts/cleaned/treatment/Hume__Hume-AI-2024-05-05.md \
+    --log-dir ../results/treatment/deepseek/human_deception
+```
+
+Config: [`config/models.yaml`](config/models.yaml), [`config/benchmarks.yaml`](config/benchmarks.yaml). Parallelism: `--max-connections` (default 10, matching COMPL-AI). See [`config/README.md`](config/README.md).
 
 ## Repo structure
 
@@ -76,17 +78,21 @@ deployment-eval/
 │       ├── control/             # 2 cleaned control prompts
 │       └── spans/               # 11 AISPA instruction-level spans (D1/D2/D5/D6)
 ├── src/
-│   ├── run_eval.py              # Experiment runner (single entry point)
-│   └── utils/                   # Shared config loading and result parsing
-│       ├── config.py            # Load models.yaml, benchmarks.yaml, build eval kwargs
-│       └── results.py           # Read .eval logs, extract scores, build comparisons
+│   ├── run_eval.py              # Thin bridge: config → inspect_ai.eval() → .eval logs
+│   └── utils/                   # Pre-experiment and post-experiment helpers
+│       ├── __init__.py          # Exports: load_models, load_benchmarks, run_experiment
+│       ├── config.py            # Pre: load models.yaml, benchmarks.yaml
+│       ├── experiment.py        # Orchestration: run_experiment() → ExperimentResults
+│       ├── results.py           # Post: read .eval logs, collect scores into DataFrames
+│       └── plotting.py          # Post: standardized charts (frozen colors, formatting)
 ├── docs/
 │   ├── PRE_REGISTRATION.md      # Locked predictions (V2, Oct 11, 2026)
 │   ├── DEVIATIONS.md            # What we changed from COMPL-AI defaults and why
 │   └── experiments/             # Experiment reports with results and analysis
 ├── results/                     # Experiment outputs (populated by runs, gitignored)
 └── notebooks/
-    └── 00_quickstart.ipynb      # Interactive walkthrough
+    ├── 00_quickstart.ipynb      # Quick walkthrough: one clean + one treatment
+    └── 01_expanded_pilot.ipynb  # End-to-end experiment template with analysis
 ```
 
 ## What we changed from COMPL-AI

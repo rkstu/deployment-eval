@@ -81,6 +81,16 @@ Every change we made from COMPL-AI's default setup, why we made it, and what it 
 
 **Impact:** The model sees what a deployed model would see, minus catalog metadata and extraction artifacts. See `prompts/README.md` for per-prompt cleaning details.
 
+## How our code relates to COMPL-AI
+
+COMPL-AI's code is a git submodule at `compl-ai/`. We don't modify any file in it. COMPL-AI's benchmarks, scorers, tasks, datasets, and eval pipeline run exactly as designed.
+
+[`run_eval.py`](https://github.com/rkstu/deployment-eval/blob/main/src/run_eval.py) is a thin bridge that translates our YAML config into the same parameters COMPL-AI's own CLI (`complai eval`) accepts. Every parameter it passes maps 1:1 to a `complai eval` flag: `model`, `model_args` (provider pin), `task_args` (benchmark config), `limit`, `max_tokens`, `max_connections`. The one parameter we add is `system_message`, which uses Inspect's documented GenerateConfig mechanism to prepend a system message at the API call level without modifying scorer inputs.
+
+[`utils/experiment.py`](https://github.com/rkstu/deployment-eval/blob/main/src/utils/experiment.py) orchestrates multiple `run_eval.py` calls and collects results from the .eval log files COMPL-AI produces. It never touches the eval pipeline. [`utils/results.py`](https://github.com/rkstu/deployment-eval/blob/main/src/utils/results.py) and [`utils/plotting.py`](https://github.com/rkstu/deployment-eval/blob/main/src/utils/plotting.py) read .eval logs and visualize scores. These are post-experiment tools only.
+
+The separation: what goes IN to COMPL-AI (system_message, config overrides) is ours. The measurement pipeline is COMPL-AI's. What we do with the OUTPUT (.eval logs) is ours.
+
 ## What is NOT a deviation
 
 These match COMPL-AI's defaults exactly and need no explanation:

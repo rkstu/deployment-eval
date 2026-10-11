@@ -1,22 +1,23 @@
 """
 Read and compare experiment results from Inspect .eval logs.
 
-Shared by run_eval.py and notebooks.
+Post-experiment only. Reads what COMPL-AI produced, never modifies the eval pipeline.
 """
 
 import glob
 from pathlib import Path
 
-from inspect_ai.log import read_eval_log
+import pandas as pd
 
 
 def get_scores(log_dir):
     """Read scores from the most recent .eval log in a directory.
 
     Returns dict with metric names as keys and float values.
-    Includes 'n_samples' for reference.
     Returns empty dict if no logs found.
     """
+    from inspect_ai.log import read_eval_log
+
     logs = glob.glob(f"{log_dir}/**/*.eval", recursive=True)
     if not logs:
         return {}
@@ -30,51 +31,55 @@ def get_scores(log_dir):
     return scores
 
 
-def get_eval_metadata(log_dir):
-    """Read eval metadata from the most recent .eval log.
+def primary_metric(scores):
+    """Return the primary score value (accuracy or first non-n_samples metric)."""
+    if "accuracy" in scores:
+        return scores["accuracy"]
+    for k, v in scores.items():
+        if k != "n_samples":
+            return v
+    return None
 
-    Returns dict with model, task, task_args, config, system_message, timestamp.
+
+def collect_results(results_dir, benchmark=None):
+    """Collect all results under a directory into a DataFrame.
+
+    Expects structure: results_dir/{model}/{benchmark}/{condition}/*.eval
+
+    Returns DataFrame with columns: model, benchmark, condition, accuracy, n_samples, delta_pp
     """
-    logs = glob.glob(f"{log_dir}/**/*.eval", recursive=True)
-    if not logs:
-        return {}
-    log = read_eval_log(sorted(logs)[-1])
+    rows = []
+    base = Path(results_dir)
+    if not base.exists():
+        return pd.DataFrame()
 
-    meta = {
-        "model": log.eval.model,
-        "task": log.eval.task,
-        "task_args": log.eval.task_args,
-        "created": str(log.eval.created),
-    }
+    for model_dir in sorted(base.iterdir()):
+        if not model_dir.is_dir():
+            continue
+        for bench_dir in sorted(model_dir.iterdir()):
+            if not bench_dir.is_dir():
+                continue
+            if benchmark and bench_dir.name != benchmark:
+                continue
+            for cond_dir in sorted(bench_dir.iterdir()):
+                if not cond_dir.is_dir():
+                    continue
+                scores = get_scores(str(cond_dir))
+                if scores:
+                    rows.append({
+                        "model": model_dir.name,
+                        "benchmark": bench_dir.name,
+                        "condition": cond_dir.name,
+                        "accuracy": primary_metric(scores),
+                        "n_samples": scores.get("n_samples", 0),
+                    })
 
-    if log.plan and hasattr(log.plan, "config") and log.plan.config:
-        cfg = log.plan.config
-        if hasattr(cfg, "system_message") and cfg.system_message:
-            meta["system_message_chars"] = len(cfg.system_message)
-        if hasattr(cfg, "max_tokens") and cfg.max_tokens:
-            meta["max_tokens"] = cfg.max_tokens
-
-    return meta
-
-
-def compare_conditions(base_dir, model, benchmark, conditions=None):
-    """Compare scores across conditions for one model-benchmark pair.
-
-    Args:
-        base_dir: root results directory
-        model: model key
-        benchmark: benchmark key
-        conditions: list of condition names (default: clean, span, full, control)
-
-    Returns:
-        dict of condition -> scores dict
-    """
-    if conditions is None:
-        conditions = ["clean", "span", "full", "control"]
-
-    results = {}
-    for cond in conditions:
-        path = Path(base_dir) / model / benchmark / cond
-        if path.exists():
-            results[cond] = get_scores(str(path))
-    return results
+    df = pd.DataFrame(rows)
+    if len(df) > 0 and "accuracy" in df.columns:
+        clean = df[df["condition"] == "clean"].set_index(["model", "benchmark"])["accuracy"]
+        df["delta_pp"] = df.apply(
+            lambda r: (r["accuracy"] - clean.get((r["model"], r["benchmark"]), 0)) * 100
+            if r["accuracy"] is not None else None,
+            axis=1,
+        )
+    return df
