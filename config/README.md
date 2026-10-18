@@ -26,7 +26,7 @@ Four YAML files configure the experiment. `run_eval.py` reads `models.yaml` and 
 | `gpt` | GPT-4.1-mini | OpenAI | No | 81.4% developer adoption (SO 2025). Predicted resistant. |
 | `claude` | Claude Sonnet 4.6 | Anthropic | Yes | 42.8% adoption. AISPA highest protective count. |
 | `gemini` | Gemini 2.5 Flash | Google | No | 35.3% adoption. Third-largest provider. |
-| `llama` | Llama 4 Maverick | Novita | No | Leads open-source (Menlo 2024). |
+| `llama` | Llama 4 Maverick | Parasail | No | Leads open-source (Menlo 2024). |
 | `mistral` | Mistral Medium 3.5 | Mistral | No | European provider. EU AI Act relevance. |
 
 Reasoning models get `max_tokens: 16384` to prevent chain-of-thought from exhausting the token budget. Non-reasoning models use provider defaults.

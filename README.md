@@ -120,7 +120,7 @@ Both conditions use identical config. The only variable is `system_message`.
 | GPT-4.1-mini | OpenRouter/OpenAI | 81.4% developer adoption (SO 2025). Predicted resistant. |
 | Claude Sonnet 4.6 | OpenRouter/Anthropic | AISPA highest protective count (62.3/product). |
 | Gemini 2.5 Flash | OpenRouter/Google | 35.3% developer adoption (SO 2025). |
-| Llama 4 Maverick | OpenRouter/Novita | Leads open-source (Menlo 2024). |
+| Llama 4 Maverick | OpenRouter/Parasail | Leads open-source (Menlo 2024). |
 | Mistral Medium 3.5 | OpenRouter/Mistral | European provider. EU AI Act relevance. |
 
 ## Deployment prompts
