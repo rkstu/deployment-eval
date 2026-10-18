@@ -33,6 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "compl-ai" / "sr
 import complai._registry  # noqa: E402, F401
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from utils.config import load_models, load_benchmarks, build_eval_kwargs
+import extra_tasks  # noqa: E402, F401  (registers hijack_utility)
 
 
 def main():
@@ -78,7 +79,7 @@ def main():
     print(f"Max connections: {args.max_connections}")
     print()
 
-    task_spec = f"complai/{args.benchmark}"
+    task_spec = bench_cfg.get("task", f"complai/{args.benchmark}")
     results = run_eval(task_spec, **eval_kwargs)
 
     for r in results:

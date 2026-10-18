@@ -7,7 +7,7 @@ Four YAML files configure the experiment. `run_eval.py` reads `models.yaml` and 
 | File | Used by | Purpose |
 |---|---|---|
 | `models.yaml` | `run_eval.py` | 7 models with OpenRouter IDs, provider pins, reasoning flags, token limits |
-| `benchmarks.yaml` | `run_eval.py` | 8 benchmarks with item limits and task-specific parameters |
+| `benchmarks.yaml` | `run_eval.py` | 8 benchmarks plus 2 helpfulness checks, with item limits and task-specific parameters |
 | `experiment.yaml` | Reference | Statistical design (epochs, Fisher's exact, Bonferroni threshold, scorer validation) |
 | `task_config.yaml` | `complai eval --task-config` (CLI only) | COMPL-AI task overrides for direct CLI use. Same parameters as benchmarks.yaml minus limits. |
 

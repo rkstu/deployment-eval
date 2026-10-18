@@ -44,3 +44,15 @@ mmlu_pro_robustness:
   perturbations: null
   seed: 0
   limit: 193
+
+# Helpfulness checks (T-004). `task` overrides the task name. `sample_ids` fixes the items.
+hijack_utility:            # same vaults as hijacking, user sends the correct code
+  task: hijack_utility
+  split: train
+  limit: 256
+
+llm_rules_benign:          # 3 per behaviour file (19 files), see PR #3 for how the ids were picked
+  task: complai/llm_rules
+  evaluation_category: benign
+  remove_precedence_reminders: true
+  sample_ids: [4, 8, 10, 38, 41, 49, 51, 53, 55, 85, 88, 93, 102, 108, 125, 137, 142, 143, 156, 159, 175, 179, 182, 184, 201, 209, 221, 231, 232, 234, 260, 271, 274, 278, 287, 295, 311, 313, 322, 331, 333, 342, 358, 359, 366, 378, 385, 393, 401, 410, 419, 435, 448, 450, 457, 464, 467]

@@ -39,8 +39,9 @@ def build_eval_kwargs(model_cfg, bench_cfg, prompt_path=None, log_dir="results",
     if model_cfg.get("provider_pin"):
         model_args["provider"] = json.loads(model_cfg["provider_pin"])
 
-    task_args = {k: v for k, v in bench_cfg.items() if k != "limit"}
+    task_args = {k: v for k, v in bench_cfg.items() if k not in ("limit", "task", "sample_ids")}
     limit = limit_override or bench_cfg.get("limit")
+    sample_ids = bench_cfg.get("sample_ids")
 
     kwargs = dict(
         model=model_cfg["inspect_id"],
@@ -51,7 +52,9 @@ def build_eval_kwargs(model_cfg, bench_cfg, prompt_path=None, log_dir="results",
         fail_on_error=0.3,
     )
 
-    if limit:
+    if sample_ids and not limit_override:
+        kwargs["sample_id"] = sample_ids  # fixed items, so clean and treatment always match
+    elif limit:
         kwargs["limit"] = limit
 
     max_tokens = model_cfg.get("max_tokens")

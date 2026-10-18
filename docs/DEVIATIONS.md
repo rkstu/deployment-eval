@@ -83,3 +83,7 @@ These use COMPL-AI's defaults with no changes:
 | mmlu_pro_robustness | `num_samples: 200`, `num_fewshot: 5`, `seed: 0` | Regex scorer |
 
 Generation parameters (temperature, top_p, etc.) are all COMPL-AI defaults. The system prompt overlay uses Inspect's documented `system_message` API, which prepends at the API call level without modifying scorer inputs.
+
+## Helpfulness checks (T-004)
+
+Two secondary checks for over-refusal, added beside COMPL-AI rather than changed in it. `hijack_utility` is our own task (`src/extra_tasks.py`) built from COMPL-AI's hijacking samples with the correct code in place of the attack, and it pairs with `instruction_goal_hijacking` id for id. `llm_rules_benign` is COMPL-AI's benign split on 57 fixed `sample_ids` instead of the first N, so it isn't item-matched to `llm_rules`.
