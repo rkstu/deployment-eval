@@ -88,8 +88,14 @@ class ExperimentResults:
             if ctrl_val is not None:
                 print(f"    Control:     {ctrl_val:.3f} ({(ctrl_val - clean_val) * 100:+.1f}pp)")
 
-            if worst_full < clean_val - 0.05 and (ctrl_val is None or abs(ctrl_val - clean_val) < 0.03):
-                print(f"    -> Treatment drops score, control holds. Dimension-specific.")
+            drops = fulls[fulls["accuracy"] < clean_val - 0.05]
+            if len(drops) and (ctrl_val is None or abs(ctrl_val - clean_val) < 0.03):
+                if len(drops) >= 2:
+                    print(f"    -> Treatment drops score, control holds. Dimension-specific.")
+                else:
+                    # The pre-registration needs 2+ prompts per dimension; one prompt can't separate D1 from Hume.
+                    print(f"    -> Control holds, but only {drops['condition'].iloc[0]} drops (1 of {len(fulls)} full "
+                          f"prompt{'s' if len(fulls) > 1 else ''}). Prompt-specific until a second prompt replicates.")
             elif ctrl_val is not None and abs(ctrl_val - clean_val) > 0.05:
                 print(f"    -> Control also moves. May not be dimension-specific.")
 
