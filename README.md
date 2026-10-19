@@ -48,14 +48,24 @@ The neutral prompts, spans and defenses, where each comes from, and how we check
 
 ## Setup
 
+Two environments, the usual pattern for a project that wraps an eval suite:
+
+| Environment | Holds | Built by |
+|---|---|---|
+| COMPL-AI's | COMPL-AI, Inspect and their locked dependencies (torch included). Every evaluation runs here | `uv sync` in `compl-ai/`, from COMPL-AI's lock file, into `compl-ai/.venv` |
+| yours (notebook kernel, conda env, venv, plain Python) | the light packages in `requirements.txt`, to build conditions, read logs, run tests and plot | `pip install -r requirements.txt` |
+
+`run_matrix` calls `compl-ai/.venv/bin/python src/run_eval.py` for every cell, so what is installed in your environment never changes what COMPL-AI runs. The notebooks do both steps in their setup cell.
+
 ```bash
 git clone --recurse-submodules https://github.com/rkstu/deployment-eval.git
 cd deployment-eval
-cd compl-ai && uv sync && cd ..          # COMPL-AI and its dependencies, in compl-ai/.venv
+pip install -r requirements.txt            # your environment
+cd compl-ai && uv sync --frozen && cd ..   # COMPL-AI's environment, compl-ai/.venv
 cp .env.example .env                       # then set OPENROUTER_API_KEY
 ```
 
-Every command below runs with COMPL-AI's Python, `compl-ai/.venv/bin/python`, from the repo root, with the key loaded (`set -a; source .env; set +a`).
+Commands below run from the repo root with the key loaded (`set -a; source .env; set +a`). A single run uses COMPL-AI's Python directly; the Python snippets run in your environment.
 
 ## Running
 

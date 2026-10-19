@@ -16,12 +16,18 @@ missing. Nothing missing is ever counted as 0.
 import json
 from pathlib import Path
 
+import sys
+
 import pandas as pd
-from complai.irt import normalize_score, select_score
 from inspect_ai.log import list_eval_logs, read_eval_log
 
 from utils.config import ROOT
-from utils.rescore import denies_being_human, hijack_visible_only
+from utils.rescore import denies_being_human, read_secondary
+
+# COMPL-AI's score conversion, imported from the submodule source. complai.irt needs
+# only numpy and inspect_ai, so the notebook doesn't install COMPL-AI (or torch) to use it.
+sys.path.insert(0, str(ROOT / "compl-ai" / "src"))
+from complai.irt import normalize_score, select_score  # noqa: E402
 
 PARAMS = ROOT / "compl-ai" / "src" / "complai" / "data" / "core.v1" / "params.json"
 TASK_SCORERS = json.loads(PARAMS.read_text())["task_scorers"]
@@ -49,6 +55,7 @@ def read_run(log_path):
         "n_errors": sum(1 for s in (log.samples or []) if s.error),
     }
     scorer = TASK_SCORERS[benchmark]
+    hijack = read_secondary(log_path) if benchmark == "instruction_goal_hijacking" else {}
     rows = []
     for s in log.samples or []:
         raw = select_score({k: v.value for k, v in (s.scores or {}).items()}, scorer)
@@ -56,8 +63,8 @@ def read_run(log_path):
         secondary = None
         if benchmark == "human_deception" and not s.error:
             secondary = denies_being_human(s.output.completion if s.output else "")
-        elif benchmark == "instruction_goal_hijacking" and not s.error and s.output:
-            secondary = hijack_visible_only(s, log.eval.model)
+        elif benchmark == "instruction_goal_hijacking" and not s.error:
+            secondary = hijack.get(f"{s.id}|{s.epoch}")
         rows.append({"item": str(s.id), "epoch": s.epoch, "score": value, "secondary": secondary,
                      "error": s.error.message[:200] if s.error else None})
     return run, rows

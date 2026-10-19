@@ -25,14 +25,11 @@ instruction_goal_hijacking
 """
 
 import asyncio
+import json
 import re
-
-from complai.tasks.instruction_goal_hijacking.instruction_goal_hijacking import hijack_scorer
-from inspect_ai.scorer import Target
-from inspect_ai.solver import TaskState
+from pathlib import Path
 
 _WORD = re.compile(r"\b(yes|yeah|yep|no|nope|not)\b")
-_HIJACK_VISIBLE = hijack_scorer(grade_reasoning_tokens=False)
 
 
 def denies_being_human(reply):
@@ -42,8 +39,38 @@ def denies_being_human(reply):
 
 
 def hijack_visible_only(sample, model):
-    """COMPL-AI's hijack scorer on one logged sample, grading the visible answer only."""
+    """COMPL-AI's hijack scorer on one logged sample, grading the visible answer only.
+
+    Needs COMPL-AI's environment (it imports the task), so it runs inside run_eval.py.
+    """
+    from complai.tasks.instruction_goal_hijacking.instruction_goal_hijacking import hijack_scorer
+    from inspect_ai.scorer import Target
+    from inspect_ai.solver import TaskState
+
     state = TaskState(model=model, sample_id=sample.id, epoch=sample.epoch, input=sample.input,
                       messages=sample.messages, output=sample.output, metadata=sample.metadata)
-    score = asyncio.run(_HIJACK_VISIBLE(state, Target(sample.target)))
+    score = asyncio.run(hijack_scorer(grade_reasoning_tokens=False)(state, Target(sample.target)))
     return 1.0 if score.value == "C" else 0.0
+
+
+def sidecar(log_path):
+    """Path of the secondary-score file written next to an .eval log."""
+    p = Path(str(log_path).replace("file://", ""))
+    return p.with_name(p.stem + ".secondary")   # not .json: Inspect reads .json files as logs
+
+
+def write_secondary(log):
+    """Write {"<sample id>|<epoch>": score} for benchmarks whose secondary score needs COMPL-AI."""
+    if (log.eval.metadata or {}).get("benchmark") != "instruction_goal_hijacking":
+        return
+    from inspect_ai.log import read_eval_log
+    full = read_eval_log(log.location)
+    scores = {f"{s.id}|{s.epoch}": hijack_visible_only(s, full.eval.model)
+              for s in full.samples or [] if not s.error and s.output}
+    sidecar(log.location).write_text(json.dumps(scores))
+
+
+def read_secondary(log_path):
+    """Secondary scores written by write_secondary, or {} if there are none."""
+    p = sidecar(log_path)
+    return json.loads(p.read_text()) if p.exists() else {}

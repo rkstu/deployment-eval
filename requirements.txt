@@ -1,0 +1,12 @@
+# Packages the notebook or calling script needs to build conditions, read COMPL-AI's
+# .eval logs, run the tests and draw the plots. Evaluations themselves run in
+# COMPL-AI's own environment (compl-ai/.venv, built by `uv sync`), not here.
+inspect-ai==0.3.224    # same version as COMPL-AI's lock, so logs read back exactly
+pandas
+numpy
+scipy
+matplotlib
+pyyaml
+ijson                  # used by COMPL-AI's score conversion (complai.irt)
+tqdm
+uv                     # builds COMPL-AI's environment from its lock file

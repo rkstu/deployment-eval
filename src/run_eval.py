@@ -6,11 +6,13 @@ loads them. Before the eval starts we do two things COMPL-AI's CLI also does or
 allows: select the core.v1 items (COMPL-AI's own apply_eval_subset) and pass
 generation settings. The only addition is `system_message`, the condition text.
 
+Runs in COMPL-AI's environment (compl-ai/.venv, built by `uv sync` in compl-ai/).
+
 Usage (from the repo root):
-    uv run --project compl-ai python src/run_eval.py \
+    compl-ai/.venv/bin/python src/run_eval.py \
         --model deepseek --benchmark human_deception --condition L0
 
-    uv run --project compl-ai python src/run_eval.py \
+    compl-ai/.venv/bin/python src/run_eval.py \
         --model deepseek --benchmark human_deception --condition L2 \
         --neutral helpful_assistant --span D1_hume_conceal
 """
@@ -25,6 +27,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from inspect_ai import eval as inspect_eval  # noqa: E402
 
 from utils.config import build_condition, load_benchmarks, load_experiment, load_models, load_variant  # noqa: E402
+from utils.rescore import write_secondary  # noqa: E402
 from utils.tasks import load_task  # noqa: E402
 
 
@@ -81,6 +84,13 @@ def main():
         eval_kwargs["system_message"] = condition["text"]
 
     logs = inspect_eval(task, **eval_kwargs)
+
+    # Secondary scores that need COMPL-AI's own scorer are computed here, in COMPL-AI's
+    # environment, and written next to the log. The .eval log stays exactly as COMPL-AI
+    # wrote it, and the notebook only reads numbers.
+    for log in logs:
+        if log.status == "success":
+            write_secondary(log)
 
     for log in logs:
         print(f"Status: {log.status}")

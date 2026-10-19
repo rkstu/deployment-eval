@@ -6,7 +6,6 @@ successfully is skipped, so an interrupted experiment resumes where it stopped
 and a rerun only repeats cells that failed.
 """
 
-import importlib.util
 import os
 import subprocess
 import sys
@@ -16,11 +15,10 @@ from inspect_ai.log import list_eval_logs, read_eval_log
 
 from utils.config import PROMPTS, ROOT, build_condition, load_experiment
 
-# Runs use the environment built from COMPL-AI's lock file (`uv sync` in compl-ai/).
-# That is this interpreter when it can import complai (a notebook kernel set up that
-# way, or Colab), and compl-ai/.venv otherwise.
-PYTHON = (sys.executable if importlib.util.find_spec("complai")
-          else str(ROOT / "compl-ai" / ".venv" / "bin" / "python"))
+# Every run uses COMPL-AI's own environment, built from its lock file by `uv sync` in
+# compl-ai/. The notebook or script calling this only needs the light packages in
+# requirements.txt, so it can be Colab, conda, a local venv or plain Python.
+PYTHON = str(ROOT / "compl-ai" / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python"))
 
 
 def conditions(neutrals, spans=None, defenses=None):
