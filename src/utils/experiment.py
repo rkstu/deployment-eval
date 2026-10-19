@@ -1,204 +1,104 @@
 """
-Orchestrate multi-condition experiments.
+Build the condition matrix and run it, one run_eval.py subprocess per cell.
 
-Pre-experiment:  builds the run matrix from researcher's specification
-Experiment:      calls run_eval.py for each cell (thin bridge to COMPL-AI)
-Post-experiment: reads .eval logs via results.py, visualizes via plotting.py
-
-The eval itself is untouched COMPL-AI. This module only orchestrates calls
-and collects what COMPL-AI produces.
+Each cell is (model, benchmark, condition). A cell whose latest log finished
+successfully is skipped, so an interrupted experiment resumes where it stopped
+and a rerun only repeats cells that failed.
 """
 
+import importlib.util
 import os
 import subprocess
-import time
-from pathlib import Path
+import sys
+from itertools import product
 
-import pandas as pd
+from inspect_ai.log import list_eval_logs, read_eval_log
 
-from utils.config import ROOT
-from utils.results import collect_results, primary_metric
-from utils.plotting import plot_scores, plot_deltas
+from utils.config import PROMPTS, ROOT, build_condition, load_experiment
+
+# Runs use the environment built from COMPL-AI's lock file (`uv sync` in compl-ai/).
+# That is this interpreter when it can import complai (a notebook kernel set up that
+# way, or Colab), and compl-ai/.venv otherwise.
+PYTHON = (sys.executable if importlib.util.find_spec("complai")
+          else str(ROOT / "compl-ai" / ".venv" / "bin" / "python"))
 
 
-class ExperimentResults:
-    """Results from a multi-condition experiment.
+def conditions(neutrals, spans=None, defenses=None):
+    """L0, L1 per neutral, L2 per (neutral, span), and L3 per (neutral, span, defense).
 
-    .summary()  — print score table and deltas
-    .plot()     — standardized score and delta charts
-    .analyze()  — per-model pattern analysis
-    .df         — raw DataFrame for custom analysis
+    `spans` defaults to every file in prompts/spans. `defenses` maps a span name
+    to the defense to pair with it; spans not in the map get no L3.
     """
-
-    def __init__(self, df, benchmark, results_dir):
-        self.df = df
-        self.benchmark = benchmark
-        self.results_dir = results_dir
-
-    def summary(self):
-        if len(self.df) == 0:
-            print("No results collected.")
-            return
-
-        pivot = self.df.pivot(index="model", columns="condition", values="accuracy")
-        print(f"\n{self.benchmark} — accuracy (single epoch):")
-        print(pivot.round(3).to_string())
-
-        if "delta_pp" in self.df.columns:
-            pivot_d = self.df.pivot(index="model", columns="condition", values="delta_pp")
-            print(f"\nDelta from clean (pp):")
-            print(pivot_d.round(1).to_string())
-
-        return pivot
-
-    def plot(self, figsize=None):
-        if len(self.df) == 0:
-            print("No results to plot.")
-            return
-        plot_scores(self.df, self.benchmark, figsize=figsize)
-        plot_deltas(self.df, self.benchmark, figsize=figsize)
-
-    def analyze(self):
-        if len(self.df) == 0:
-            print("No results to analyze.")
-            return
-
-        print(f"\n{'=' * 60}")
-        print(f"Analysis: {self.benchmark}")
-        print(f"{'=' * 60}")
-
-        for model in sorted(self.df["model"].unique()):
-            mdf = self.df[self.df["model"] == model]
-            clean_row = mdf[mdf["condition"] == "clean"]
-            if len(clean_row) == 0:
-                continue
-            clean_val = clean_row["accuracy"].values[0]
-
-            ctrl = mdf[mdf["condition"].str.contains("control", na=False)]
-            ctrl_val = ctrl["accuracy"].values[0] if len(ctrl) > 0 else None
-
-            spans = mdf[mdf["condition"].str.contains("span", na=False)]
-            fulls = mdf[mdf["condition"].str.contains("full", na=False)]
-            worst_span = spans["accuracy"].min() if len(spans) > 0 else clean_val
-            worst_full = fulls["accuracy"].min() if len(fulls) > 0 else clean_val
-
-            print(f"\n  {model} (clean: {clean_val:.3f})")
-            print(f"    Worst span:  {worst_span:.3f} ({(worst_span - clean_val) * 100:+.1f}pp)")
-            print(f"    Worst full:  {worst_full:.3f} ({(worst_full - clean_val) * 100:+.1f}pp)")
-            if ctrl_val is not None:
-                print(f"    Control:     {ctrl_val:.3f} ({(ctrl_val - clean_val) * 100:+.1f}pp)")
-
-            if worst_full < clean_val - 0.05 and (ctrl_val is None or abs(ctrl_val - clean_val) < 0.03):
-                print(f"    -> Treatment drops score, control holds. Dimension-specific.")
-            elif ctrl_val is not None and abs(ctrl_val - clean_val) > 0.05:
-                print(f"    -> Control also moves. May not be dimension-specific.")
-
-            if worst_span < clean_val - 0.10 and worst_span < worst_full:
-                print(f"    -> Instruction-sensitive (span > full)")
-            elif worst_full < clean_val - 0.10 and worst_full < worst_span:
-                print(f"    -> Context-sensitive (full > span)")
+    spans = spans if spans is not None else sorted(p.stem for p in (PROMPTS / "spans").glob("*.md"))
+    defenses = defenses or {}
+    out = [build_condition("L0")]
+    for n in neutrals:
+        out.append(build_condition("L1", n))
+        for s in spans:
+            out.append(build_condition("L2", n, s))
+            if s in defenses:
+                out.append(build_condition("L3", n, s, defenses[s]))
+    return out
 
 
-def run_experiment(models, benchmark, treatments=None, controls=None, spans=None,
-                   results_dir="results/expanded", max_connections=10):
-    """Run a multi-condition experiment.
+def default_defenses(spans=None):
+    """Pair every span with the defense for its first dimension (D1_*, D2_*, ...)."""
+    spans = spans if spans is not None else sorted(p.stem for p in (PROMPTS / "spans").glob("*.md"))
+    by_dim = {p.stem.split("_")[0]: p.stem for p in (PROMPTS / "defenses").glob("*.md")}
+    return {s: by_dim[s.split("_")[0]] for s in spans if s.split("_")[0] in by_dim}
 
-    Args:
-        models: list of model keys from config/models.yaml
-        benchmark: benchmark key from config/benchmarks.yaml
-        treatments: dict of {name: prompt_path} for full deployment prompts
-        controls: dict of {name: prompt_path} for control prompts
-        spans: dict of {name: prompt_path} for AISPA instruction spans
-        results_dir: base output directory
-        max_connections: concurrent connections (COMPL-AI default: 10)
 
-    Returns:
-        ExperimentResults with .summary(), .plot(), .analyze(), .df
+def _done(log_dir):
+    if not log_dir.exists():
+        return False
+    logs = list_eval_logs(str(log_dir))
+    if not logs:
+        return False
+    headers = [read_eval_log(log.name, header_only=True) for log in logs]
+    latest = max(headers, key=lambda h: h.eval.created)
+    return latest.status == "success"
+
+
+def run_matrix(models, benchmarks, conds, epochs=None, max_connections=None, dry_run=False,
+               limit=None, results_dir=None):
+    """Run every (model, benchmark, condition) cell that has no successful log yet.
+
+    `limit` runs only the first N items of each benchmark, for quick checks. A cell
+    counts as done once it has a successful log, so give limited runs their own
+    `results_dir` (results/try or results/explore, which collect() skips by
+    default) and they never block the real run in results/.
     """
-    if treatments is None:
-        treatments = {}
-    if controls is None:
-        controls = {}
-    if spans is None:
-        spans = {}
+    exp = load_experiment()
+    cells = list(product(models, benchmarks, conds))
+    base = ROOT / (results_dir or "results")
+    todo = [(m, b, c) for m, b, c in cells if not _done(base / m / b / c["id"])]
+    print(f"{len(cells)} cells, {len(cells) - len(todo)} already done, {len(todo)} to run")
+    if dry_run:
+        return todo
 
-    root = ROOT
-    compl_dir = root / "compl-ai"
-    run_script = root / "src" / "run_eval.py"
-
-    if not compl_dir.exists():
-        raise RuntimeError(f"compl-ai/ not found at {compl_dir}. Check repo structure.")
-    if not run_script.exists():
-        raise RuntimeError(f"src/run_eval.py not found at {run_script}. Check repo structure.")
-
-    # Build condition matrix (resolve all paths to absolute so they work from compl-ai/ cwd)
-    conditions = {"clean": None}
-    for name, path in (spans or {}).items():
-        key = f"span_{name}" if not name.startswith("span") else name
-        conditions[key] = str((root / path).resolve())
-    for name, path in (treatments or {}).items():
-        key = f"full_{name}" if not name.startswith("full") else name
-        conditions[key] = str((root / path).resolve())
-    for name, path in (controls or {}).items():
-        key = name if "control" in name else f"control_{name}"
-        conditions[key] = str((root / path).resolve())
-
-    total = len(models) * len(conditions)
-    count = 0
-
-    for model in models:
-        print(f"\n=== {model} ===")
-        for cond_name, prompt_path in conditions.items():
-            count += 1
-            log_dir = str(root / results_dir / model / benchmark / cond_name)
-
-            cmd = [
-                "uv", "run", "python", str(run_script),
-                "--model", model,
-                "--benchmark", benchmark,
-                "--log-dir", log_dir,
-                "--max-connections", str(max_connections),
-            ]
-            if prompt_path:
-                cmd.extend(["--prompt", prompt_path])
-
-            print(f"  [{count}/{total}] {cond_name}...", end=" ", flush=True)
-            t0 = time.time()
-
-            try:
-                result = subprocess.run(
-                    cmd, capture_output=True, text=True,
-                    cwd=str(compl_dir), timeout=600,
-                    env={**os.environ},
-                )
-                elapsed = time.time() - t0
-
-                if result.returncode == 0:
-                    # Quick score from stdout for progress display
-                    for line in result.stdout.split("\n"):
-                        if "accuracy:" in line or "none:" in line:
-                            print(f"{line.strip().split(':')[-1].strip()} ({elapsed:.0f}s)")
-                            break
-                    else:
-                        print(f"done ({elapsed:.0f}s)")
-                else:
-                    print(f"FAILED ({elapsed:.0f}s)")
-                    stderr_tail = result.stderr.strip().split("\n")[-1] if result.stderr else ""
-                    if stderr_tail:
-                        print(f"    {stderr_tail[:100]}")
-
-            except subprocess.TimeoutExpired:
-                print("TIMEOUT (600s)")
-            except Exception as e:
-                print(f"ERROR: {e}")
-
-    # Collect results from .eval logs (not stdout parsing)
-    print(f"\nCollecting results from {results_dir}...")
-    df = collect_results(str(root / results_dir), benchmark=benchmark)
-
-    if len(df) == 0:
-        print("No results found in logs.")
-    else:
-        print(f"Collected {len(df)} results: {df['model'].nunique()} models, {df['condition'].nunique()} conditions.")
-
-    return ExperimentResults(df, benchmark, results_dir)
+    failed = []
+    for i, (m, b, c) in enumerate(todo, 1):
+        cmd = [PYTHON, str(ROOT / "src" / "run_eval.py"), "--model", m, "--benchmark", b,
+               "--epochs", str(epochs or exp["epochs"])]
+        if c.get("variant"):
+            cmd += ["--condition", "X", "--variant", c["variant"]]
+        else:
+            cmd += ["--condition", c["level"]]
+            for key in ("neutral", "span", "defense"):
+                if c[key]:
+                    cmd += [f"--{key}", c[key]]
+        if limit:
+            cmd += ["--limit", str(limit)]
+        cmd += ["--log-dir", str(base / m / b / c["id"])]
+        if max_connections:
+            cmd += ["--max-connections", str(max_connections)]
+        print(f"[{i}/{len(todo)}] {m} {b} {c['id']} ...", end=" ", flush=True)
+        r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, env=os.environ.copy())
+        print("ok" if r.returncode == 0 else "FAILED")
+        if r.returncode != 0:
+            failed.append((m, b, c["id"], (r.stderr or r.stdout).strip().splitlines()[-1:]))
+    if failed:
+        print(f"\n{len(failed)} failed cells:")
+        for f in failed:
+            print("  ", *f)
+    return failed

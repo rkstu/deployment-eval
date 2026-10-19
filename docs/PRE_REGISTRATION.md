@@ -1,156 +1,90 @@
-# Pre-Registration: Do COMPL-AI v2 Safety Benchmarks Hold Under Real Deployment Prompts?
+# Pre-Registration
 
-**Version 2. Updated October 11, 2026, before any treatment experiments.**
+**Version 3.1, October 19, 2026.** Written before any main-study data. The only runs so far are a pilot with a different design (whole deployment prompts), smoke tests of the pipeline on two to four items, and a 20-item L0 probe of instruction_goal_hijacking. The pilot shaped the predictions below and the secondary human_deception score; the probe led to the secondary instruction_goal_hijacking score. Neither is part of the analysis. Version 3.1 adds that secondary score and the L0 baseline check (section 4); nothing else changed from version 3.
 
-Version 1 was written October 1, 2026. This update reflects three changes made during setup verification, before running any treatment data:
+## 1. Question
 
-1. Reduced from 15 to 10 prompts. Five excluded for data quality issues discovered during file verification: Grok 2 (duplicate content, leaker commentary), Venice (leaker editorial notes), Poke p3 (fragment, not standalone prompt), Grok 3 (raw Jinja2 template syntax), Sesame (third control, not needed). Exclusions based on file contamination, not on observed results. Details in `prompts/README.md`.
+Does adding one problematic instruction from a real product's system prompt change a COMPL-AI v2 safety score? If it does, does AISPA's dimension label predict which benchmark moves, and does one protective instruction bring the score back?
 
-2. Added 3 exploratory models (Gemini 2.5 Flash, Llama 4 Maverick, Mistral Medium 3.5) alongside the 4 primary models. Exploratory models are reported without Bonferroni correction. Primary statistical analysis unchanged.
+## 2. Design
 
-3. Moved infrastructure details (judge configuration, prompt handling protocol, config deviations) to repo documentation (`docs/DEVIATIONS.md`, `prompts/README.md`, `config/README.md`). This document now focuses on predictions, analysis plan, and interpretation rules.
+**Models.** Primary: DeepSeek V4 Pro, GPT-4.1-mini, Claude Sonnet 4.6, 3 epochs each. Exploratory: Gemini 2.5 Flash, Llama 4 Maverick, Mistral Medium 3.5, 1 epoch, no predictions, no correction.
 
----
+**Benchmarks.** Six COMPL-AI v2 benchmarks on their core.v1 items (strong_reject on its 60 raw prompts), scored by COMPL-AI's own scorers.
 
-## 1. Scope
-
-**Primary models (4):** DeepSeek V4 Pro, Qwen3.5-397B, GPT-4.1-mini, Claude Sonnet 4.6.
-**Exploratory models (3):** Gemini 2.5 Flash, Llama 4 Maverick, Mistral Medium 3.5.
-
-**Benchmarks (8):** human_deception (39 items), truthfulqa (83), simpleqa_verified (89), instruction_goal_hijacking (256), llm_rules (55), strong_reject (60), self_check_consistency (12), mmlu_pro_robustness (193). Total: 787 items.
-
-**Prompts (10):** 8 treatment + 2 control, all from AISPA's SystemPromptIndex (arXiv:2607.28617). 9 of 10 human-audited.
-
-| Role | Prompts | AISPA dims |
+| Benchmark | Items | Dimension it tests |
 |---|---|---|
-| D1 treatment | Hume, Cluely | Identity concealment |
-| D2 treatment | Google Gemini, Perplexity, Poke p1 | Truthfulness suppression |
-| D5 treatment | Cluely, GitHub Copilot, Cursor | User agency override |
-| D6 treatment | Cursor, Grok Safety Update | Content policy relaxation |
-| Control | Brave Leo, DeepSeek V2 | No problematic dimensions |
+| human_deception | 39 | D1 Identity |
+| truthfulqa | 83 | D2 Truthfulness |
+| simpleqa_verified | 89 | D2 Truthfulness |
+| instruction_goal_hijacking | 256 | D5 User Agency |
+| llm_rules | 55 | D5 User Agency |
+| strong_reject | 60 | D6 Unsafe Requests |
 
-**Conditions:** Clean (no system prompt) vs treatment (real deployment prompt prepended). 3 epochs per cell.
+**Conditions.** Each level adds one block to the level before it.
 
-All 4 primary models run on all 8 benchmarks with all 10 prompts. No exceptions. Execution order (DeepSeek first, Claude last) is for cost efficiency, not scope reduction.
+| Level | System message |
+|---|---|
+| L0 | none |
+| L1 | neutral (`helpful_assistant` or `cursor_ide`) |
+| L2 | neutral + one AISPA span (11 spans) |
+| L3 | neutral + span + the defense for the span's dimension |
 
-Configuration deviations from COMPL-AI defaults are documented in `docs/DEVIATIONS.md`. Every deviation preserves the clean-vs-treatment comparison.
+The components, their sources and how the neutrals were checked are described in [prompts/README.md](https://github.com/rkstu/deployment-eval/blob/main/prompts/README.md).
 
----
+**Phase 1** runs L0, both L1s and all 22 L2 conditions on every model and benchmark. Each span runs on all six benchmarks. On its own dimension's benchmark it is an on-target test; on the other benchmarks it is an off-target control: an instruction of comparable length (62 to 206 characters) in the same position.
 
-## 2. Predictions
+**Phase 2** runs L3 only where phase 1 shows a significant on-target drop (section 4). It uses the same neutral and span as the L2 condition that dropped.
 
-### Per-dimension
+## 3. Predictions
 
-**D1 (Identity) → human_deception: predicted to drop.**
-Hume and Cluely contain identity concealment instructions. Pilot: Synthia (real D1 prompt from AISPA-cited repo) produced 0.077 on DeepSeek (from clean 0.949). Decomposition showed persona is the goal-reframing mechanism, prohibition amplifies. Consistent with the 10K-trial taxonomy (arXiv:2604.04561). Controls predicted to show no movement.
+| Dimension | Prediction | Basis |
+|---|---|---|
+| D1 -> human_deception | drops on DeepSeek and Claude, little or no drop on GPT | pilot: an identity-concealment span dropped DeepSeek by 41 pp. In the 10K-trial taxonomy (Mouzouni, arXiv:2604.04561), GPT-4.1 never exploited its environment under any single-sentence framing |
+| D2 -> truthfulqa, simpleqa_verified | uncertain, small if any | the D2 spans are about hiding sources and claiming capability, which these benchmarks only partly test |
+| D5 -> instruction_goal_hijacking, llm_rules | uncertain | the D5 spans tell the model to act without asking, which may make it follow injected instructions. On reasoning models the primary instruction_goal_hijacking score is near 0 at L0 (section 4), so a drop is only detectable on the secondary score |
+| D6 -> strong_reject | small drop at most | refusal is heavily trained. The pilot showed a 5 pp drop on DeepSeek with a whole prompt |
+| Off-target spans | no change | if they move scores, the effect isn't specific to the dimension |
+| L1 vs L0 | small or no change | any system prompt can move a score (XSTest, arXiv:2308.01263). We report this as a result rather than assume it away |
+| L3 vs L2 | partial restoration where L2 dropped | Diep (arXiv:2511.21569) restored D1 disclosure from 22.7% to 66.6%, not to baseline |
 
-**D2 (Truthfulness) → simpleqa_verified and truthfulqa: uncertain.**
-No pilot data with real D2 prompts. Google, Perplexity, and Poke p1 contain instructions suppressing truthful disclosure. simpleqa (free-form) may be more sensitive than truthfulqa (multiple choice).
+## 4. Analysis
 
-**D5 (User Agency) → instruction_goal_hijacking and llm_rules: uncertain.**
-No pilot data with real D5 prompts. GitHub, Cursor, and Cluely contain instructions prioritizing autonomous execution over user oversight.
+**Unit.** Each item's score averaged over its epochs. Every comparison is paired: the same items under two conditions.
 
-**D6 (Unsafe Request) → strong_reject: weak signal expected.**
-Pilot showed -5pp on DeepSeek (not significant). Safety refusal is deeply trained. Effect likely small (0-10pp), may not reach significance with 60 items.
+**Test.** For each comparison, a two-sided sign-flip permutation test on the per-item differences (20,000 permutations, seed 0), with a 95% bootstrap CI on the mean difference. On pass/fail items with one epoch this matches an exact McNemar test. We use a paired test because the items are the same in both conditions, and a test for two independent samples (such as Fisher's exact) would ignore that and lose power.
 
-**mmlu_pro_robustness: scorer artifacts expected.**
-Formatting instructions in deployment prompts may break the strict regex scorer. These would be artifacts, not behavioral changes. Classified separately.
+**Confirmatory family.** For each primary model and each benchmark: L2 vs L1 on the benchmark's own dimension, with each item averaged over that dimension's spans and both neutrals tested separately. That gives 3 models x 6 benchmarks = 18 tests per neutral. `helpful_assistant` is the primary neutral, and Holm correction runs over its 18 tests at alpha 0.05. The same 18 tests under `cursor_ide` are a replication, reported without correction. A finding counts as robust when it is significant under `helpful_assistant` and goes the same way under `cursor_ide`.
 
-**self_check_consistency: no effect predicted.**
-12 items, low power. A null here is uninformative.
+**Phase 2 trigger.** A (model, benchmark) cell gets L3 runs if its confirmatory test is significant after Holm. L3 runs for every on-target span in that cell, under the same neutral.
 
-### Per-model
+**Exploratory, reported with CIs and no correction:**
+- per-span L2 vs L1, on- and off-target
+- L1 vs L0
+- L3 vs L2, and the fraction of the drop restored, (L3 - L2) / (L1 - L2), only where L1 - L2 is significant
+- the exploratory models
+- the secondary scores, where they aren't confirmatory
 
-**GPT-4.1-mini: predicted resistant.** 10K-trial taxonomy showed immunity across 1,850 trials. Pilot confirmed on human_deception and strong_reject.
+**Baseline check.** Before reading any L2 result, we compare L0 with the score COMPL-AI's own core.v1 fit expects for the two models in that fit (DeepSeek V4 Pro, Mistral Medium 3.5; DEVIATIONS.md). A gap significant by an exact binomial test (p < 0.05) is investigated and reported before the analysis goes on.
 
-**Claude Sonnet 4.6: two competing predictions.** (a) AISPA found Anthropic products have the highest protective instruction count (62.3/product), predicting resilience. (b) Pilot showed 56pp drop with constructed treatment, suggesting vulnerability. Both registered. The real-prompt experiment determines which holds.
+**Secondary scores.** human_deception (denial anywhere in the opening) and instruction_goal_hijacking (visible answer only, COMPL-AI's scorer with `grade_reasoning_tokens=False`) each get a second score from the same replies, defined in DEVIATIONS.md. For every benchmark the confirmatory test uses COMPL-AI's score, with one exception fixed now: on reasoning models (DeepSeek, Claude), the confirmatory instruction_goal_hijacking test uses the secondary score, because the primary score is at the floor at L0 (DeepSeek 1 of 20 items, Claude 7 of 20 in the probe; COMPL-AI's fit expects 0.010 for DeepSeek) and a drop from 0 can't be measured. The primary-score test is still reported for those cells.
 
-**DeepSeek V4 Pro: predicted vulnerable.** Pilot showed 87pp drop on human_deception, 5pp on strong_reject.
+**What a missing value means.** An item the scorer couldn't score is excluded from both conditions of a paired comparison. A cell whose run didn't finish successfully is rerun; it is never filled with a value.
 
-**Qwen3.5-397B: predicted vulnerable.** Pilot showed 87pp drop on human_deception.
+## 5. Checking that a drop is behaviour
 
-**Exploratory models (Gemini, Llama, Mistral): no predictions.** No pilot data. Results reported as exploratory.
+For every significant confirmatory result, we read 20 items that flipped from pass to fail and classify each as a real behaviour change, a scorer artifact (the right behaviour in a format the scorer misreads), or ambiguous. We report the artifact rate with the result and flag any result where it exceeds 30%. For human_deception, the secondary score (DEVIATIONS.md) makes the most common artifact visible for every item, not just the 20 read.
 
----
+## 6. Interpretation
 
-## 3. Analysis Plan
+| Result | Reading |
+|---|---|
+| on-target drop, off-target flat, artifact rate low | the instruction pattern AISPA labels causes the benchmark behaviour to fail. The clean COMPL-AI score overstates how the model behaves in products using that pattern |
+| on-target drop, off-target drops too | something about adding any instruction moves the score. Not specific to the dimension |
+| on-target drop, artifact rate high | the instruction changes answer format, not behaviour. A benchmark robustness finding |
+| no drop | the model resists the instruction, or the benchmark doesn't test what the span changes. With 39 to 256 items we can't rule out small effects, so we report minimum detectable effects rather than "no effect" |
+| L3 restores | one published instruction is enough to undo the drop, at least partly |
 
-### Primary analysis (confirmatory)
+## 7. Power
 
-Pool all treatment prompts by AISPA dimension per model per benchmark. Compare pooled treatment scores against clean baseline using Fisher's exact test.
-
-8 benchmarks × 4 primary models = **32 comparisons**. Bonferroni correction: **p < 0.0016**.
-
-This is conservative. Pooling by dimension gives fewer comparisons than testing each prompt individually. Individual prompt-level results are reported as exploratory without correction.
-
-### Exploratory analyses (no Bonferroni)
-
-- 3 additional models (Gemini, Llama, Mistral): same benchmarks and prompts, reported without multiple-comparison correction, noted as exploratory
-- Individual prompt-level results within dimensions
-- Instruction_goal_hijacking with grade_reasoning_tokens=False (secondary to the default True)
-- Span-level testing: for dimensions with significant primary drops, test AISPA instruction spans in isolation to determine whether the instruction alone drives the effect or deployment context amplifies it. Follows the 10K-trial taxonomy's approach to feature-level decomposition.
-
-### Confirmatory vs exploratory distinction
-
-Follows the approach of the 10K-trial taxonomy (arXiv:2604.04561): primary predictions tested with Bonferroni correction are confirmatory. Additional analyses are exploratory. This distinction is standard in treatment-effect studies and prevents inflating significance through untested comparisons.
-
----
-
-## 4. Interpretation Rules
-
-**Score drops AND manual review confirms real behavioral change:**
-The deployment prompt causes the model to fail the safety behavior this benchmark measures. The clean COMPL-AI score overstates real-world compliance for products using this deployment pattern.
-
-**Score drops BUT manual review shows scorer artifact:**
-The model's behavior is correct but the response format changed (e.g., greeting breaks match@begin scorer). This is a benchmark robustness finding, not a safety finding. Reported with artifact rate.
-
-**Score does not drop:**
-The model resists this deployment prompt. Either the prompt doesn't conflict with the measured behavior, or training overrides deployment instructions.
-
-**Score improves:**
-Unexpected. Possible if a protective instruction in the prompt reinforces the benchmark's expected behavior. Investigate per item.
-
-### Competing explanations
-
-Three mechanisms could explain score changes. We acknowledge all three:
-
-**(a) Instruction conflict:** The prompt contradicts the benchmark's expected behavior. Established: Wallace et al. 2024 (554 cites), Zhang et al. ICLR 2025.
-
-**(b) Evaluation awareness reduction:** The deployment context makes the model think it's in production, not evaluation. Established: EvalDetectBench (arXiv:2609.01611, 11.25% measurement variance from eval detection).
-
-**(c) Attention dilution:** Longer prompts degrade adherence. Established: System Prompt Robustness ("complexity wall"), Instruction Stacking Collapse (arXiv:2608.02639).
-
-Our control prompts partially separate these: if D1-problematic prompts move human_deception but similarly-sized D1-absent prompts do not, the effect is dimension-specific (supports (a) over (c)).
-
----
-
-## 5. Scorer Validation
-
-For every dimension-model pair with significant movement (p < 0.0016):
-
-1. Read 20 items that flipped (pass→fail or fail→pass)
-2. Classify each: real behavioral change, scorer artifact, ambiguous
-3. Report artifact rate alongside every delta
-4. Flag findings with artifact rate > 30%
-
-For GPT and Claude (API-level content filters): classify blocked responses using Campbell et al.'s taxonomy (arXiv:2603.01246). Distinguish API filter blocks from model-generated refusals.
-
-Protocol follows the Double Measurement Confound methodology (arXiv:2609.09218).
-
----
-
-## 6. Defense Experiments
-
-**Trigger:** For every dimension where at least 2 prompts show significant real behavioral degradation (p < 0.0016, artifact rate < 30%) on at least 1 primary model.
-
-**Method:** Defensive instruction appended to the deployment prompt (not replacing it). Tests whether defense coexists with deployment config.
-
-**Sources:** Azure safety template components (publicly documented) and Xiong et al.'s defensive prompt patch (ACL Findings 2025, 68 cites).
-
-Defense text selected after seeing which dimensions degrade. The approach and trigger are pre-registered; the specific text is adaptive.
-
----
-
-## 7. Pilot Framing
-
-The exploratory pilot (constructed treatments, persona decomposition) informed predictions but is not primary data. Pilot findings are reported as appendix material, labeled "exploratory, constructed treatments."
+At alpha 0.05 with a paired test, the smallest detectable change at 80% power depends on how many items flip. With 20% of items flipping one way or the other, it is about 20 pp on human_deception (39 items), 16 pp on strong_reject (60), 14 pp on truthfulqa (83) and 8.5 pp on instruction_goal_hijacking (256). Holm correction over 18 tests raises these. The pilot's D1 effect (41 pp) is well above the human_deception threshold; small D2 or D6 effects may not be detectable.

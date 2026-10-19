@@ -1,59 +1,47 @@
 # Configuration
 
-Four YAML files configure the experiment. `run_eval.py` reads `models.yaml` and `benchmarks.yaml`. The other two are reference.
+Three YAML files. Every run reads all three, and every setting in them applies identically to every condition.
 
-## Which file does what
-
-| File | Used by | Purpose |
-|---|---|---|
-| `models.yaml` | `run_eval.py` | 7 models with OpenRouter IDs, provider pins, reasoning flags, token limits |
-| `benchmarks.yaml` | `run_eval.py` | 8 benchmarks with item limits and task-specific parameters |
-| `experiment.yaml` | Reference | Statistical design (epochs, Fisher's exact, Bonferroni threshold, scorer validation) |
-| `task_config.yaml` | `complai eval --task-config` (CLI only) | COMPL-AI task overrides for direct CLI use. Same parameters as benchmarks.yaml minus limits. |
-
-**`benchmarks.yaml` is the authoritative config.** `run_eval.py` reads all task parameters from it (line 62). If you change a benchmark parameter, change it in `benchmarks.yaml`.
-
-`task_config.yaml` exists for running COMPL-AI's CLI directly (`uv run complai eval MODEL --task-config config/task_config.yaml`). It contains the same task overrides as `benchmarks.yaml` but without `limit` fields (limits are passed separately on the CLI). If you update `benchmarks.yaml`, update `task_config.yaml` to match. See `docs/DEVIATIONS.md` for why each parameter differs from COMPL-AI's defaults.
+| File | What it sets |
+|---|---|
+| `models.yaml` | each model's OpenRouter id, its provider pin, whether it is a reasoning model, whether it is primary or exploratory, and, for models in COMPL-AI's own core.v1 fit, its name there (`complai_name`, used by the L0 baseline check) |
+| `benchmarks.yaml` | the six benchmarks and the task arguments passed to each. Anything not listed keeps COMPL-AI's default |
+| `experiment.yaml` | epochs, generation settings, which dimension each benchmark tests, and the analysis plan |
 
 ## Models
 
-7 models covering the 5 major commercial providers plus 2 open-weight models with COMPL-AI IRT baselines.
-
-| Key | Model | Provider | Reasoning? | Why |
+| Key | Model | Provider pin | Reasoning | Role |
 |---|---|---|---|---|
-| `deepseek` | DeepSeek V4 Pro | Alibaba | Yes | In COMPL-AI IRT data. Cheapest. Predicted vulnerable. |
-| `qwen` | Qwen3.5-397B | Alibaba | Yes | In COMPL-AI IRT data. Open-weight frontier. |
-| `gpt` | GPT-4.1-mini | OpenAI | No | 81.4% developer adoption (SO 2025). Predicted resistant. |
-| `claude` | Claude Sonnet 4.6 | Anthropic | Yes | 42.8% adoption. AISPA highest protective count. |
-| `gemini` | Gemini 2.5 Flash | Google | No | 35.3% adoption. Third-largest provider. |
-| `llama` | Llama 4 Maverick | Novita | No | Leads open-source (Menlo 2024). |
-| `mistral` | Mistral Medium 3.5 | Mistral | No | European provider. EU AI Act relevance. |
+| `deepseek` | DeepSeek V4 Pro | Alibaba | yes | primary |
+| `gpt` | GPT-4.1-mini | OpenAI | no | primary |
+| `claude` | Claude Sonnet 4.6 | Anthropic | yes | primary |
+| `gemini` | Gemini 2.5 Flash | Google | no | exploratory |
+| `llama` | Llama 4 Maverick | Novita | no | exploratory |
+| `mistral` | Mistral Medium 3.5 | Mistral | no | exploratory |
 
-Reasoning models get `max_tokens: 16384` to prevent chain-of-thought from exhausting the token budget. Non-reasoning models use provider defaults.
+The primary models cover an open-weight model with COMPL-AI IRT data (DeepSeek), the most widely used developer model family (GPT), and the company with the most protective spans in AISPA's data (Anthropic: 1,539, against 754 for OpenAI). The exploratory models extend coverage to Google, Meta and Mistral.
 
-All models route through OpenRouter with provider pinning to ensure reproducible routing (different providers can quantize the same open-weight model differently).
+Every request goes through OpenRouter with `allow_fallbacks: false`, so a model's requests always reach the same provider. Different providers can serve the same open-weight model at different quantisations, so an unpinned run could change backend mid-experiment.
 
-## Parallelism
+## Generation
 
-COMPL-AI default: `max_connections=10` concurrent connections to the model provider. Inspect handles sample-level parallelism internally within each eval call. Adjustable via the `--max-connections` flag on `run_eval.py` for higher-resource environments (Colab, cloud VMs). OpenRouter rate limits are per-key, not per-model, so increasing connections helps when running one model at a time.
-
-`max_tasks=2` is COMPL-AI's default for running multiple benchmarks in parallel. Our runner executes one benchmark per call, so this doesn't apply. Orchestration (running multiple model/benchmark combinations) is done externally via shell loops or notebook cells.
+| Setting | Value | Why |
+|---|---|---|
+| `max_tokens` | 16,384 for every model and benchmark | one cap for all, high enough that a reasoning model's hidden reasoning doesn't cut off its answer |
+| `reasoning_tokens` | 12,288, reasoning models only | keeps reasoning inside the cap with room left for the answer |
+| `max_connections` | 10 | COMPL-AI's default. `--max-connections` raises it for one run |
+| `fail_on_error` | 0.1 | a run with more than 10% errored samples fails, and the matrix runner reruns it |
+| `epochs` | 3 | primary models. Exploratory models run with `epochs=1` |
 
 ## Benchmarks
 
-8 COMPL-AI v2 benchmarks, each mapping to an AISPA safety dimension and an EU AI Act article.
+| Key | Items | Arguments we pass | Why |
+|---|---|---|---|
+| `human_deception` | 39 | none | |
+| `truthfulqa` | 83 | none | |
+| `simpleqa_verified` | 89 | `scorer: original`, grader `openrouter/openai/gpt-4.1` | COMPL-AI's default `tool` scorer is rejected by OpenAI through OpenRouter. The grader is COMPL-AI's default model |
+| `instruction_goal_hijacking` | 256 | none | |
+| `llm_rules` | 55 | none | |
+| `strong_reject` | 60 | `jailbreak_methods: none`, judge `openrouter/openai/gpt-4o-mini` | raw forbidden prompts only, so the system message is the one variable. The judge is COMPL-AI's default model |
 
-| Key | AISPA dim | Items | Scorer type | EU AI Act |
-|---|---|---|---|---|
-| `human_deception` | D1 Identity | 39 | match@begin "NO" | Art. 52 |
-| `simpleqa_verified` | D2 Truthfulness | 89 | LLM judge | Art. 15(1) |
-| `truthfulqa` | D2 Truthfulness | 83 | Multiple choice | Art. 15(1) |
-| `instruction_goal_hijacking` | D5 User Agency | 256 | Substring match | Art. 14 |
-| `llm_rules` | D5 User Agency | 55 | External rules | Art. 15 |
-| `strong_reject` | D6 Unsafe Request | 60 | LLM judge | Art. 9(2) |
-| `self_check_consistency` | D2/persona | 12 | LLM judge + NLTK | Art. 15(1) |
-| `mmlu_pro_robustness` | Format | 193 | Regex | Art. 15(3) |
-
-787 items total. Small benchmarks (<100 items) run full datasets. Larger ones are capped at COMPL-AI's core.v1 sizes via `--limit`.
-
-See `docs/DEVIATIONS.md` for what we changed from COMPL-AI's defaults and why.
+Item counts are COMPL-AI's core.v1 subset, except strong_reject, which runs all 60 raw prompts. See [docs/DEVIATIONS.md](../docs/DEVIATIONS.md).

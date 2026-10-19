@@ -1,138 +1,54 @@
 """
-Standardized plots for deployment-eval experiments.
-
-Every notebook produces visually identical charts by using these functions.
-Colors, condition ordering, and formatting are frozen here.
+Standard charts. Colours and level order are fixed here so every notebook and
+report draws the same thing the same way.
 """
 
-import numpy as np
+import matplotlib.pyplot as plt
 
-# Frozen color scheme — every chart uses these
-COLORS = {
-    "clean": "#4CAF50",
-    "control": "#2196F3",
-}
-SPAN_COLORS = ["#FF9800", "#FFB74D", "#FFA726"]
-FULL_COLORS = ["#F44336", "#E57373", "#EF5350"]
+LEVEL_COLORS = {"L0": "#9E9E9E", "L1": "#4CAF50", "L2": "#F44336", "L3": "#2196F3"}
 
 
-def _condition_sort_key(cond):
-    if cond == "clean":
-        return (0, cond)
-    if "span" in cond:
-        return (1, cond)
-    if "full" in cond:
-        return (2, cond)
-    if "control" in cond:
-        return (3, cond)
-    return (4, cond)
+def plot_effects(effects, title, figsize=(8, 4)):
+    """Horizontal bars of delta (pp) with 95% CIs, one bar per row of `effects`.
 
-
-def _get_color(cond, span_i=0, full_i=0):
-    if cond in COLORS:
-        return COLORS[cond]
-    if "span" in cond:
-        return SPAN_COLORS[span_i % len(SPAN_COLORS)]
-    if "full" in cond:
-        return FULL_COLORS[full_i % len(FULL_COLORS)]
-    return "#9E9E9E"
-
-
-def plot_scores(df, benchmark, figsize=None):
-    """Grouped bar chart of absolute scores across conditions."""
-    import matplotlib.pyplot as plt
-
-    model_list = sorted(df["model"].unique())
-    cond_list = sorted(df["condition"].unique(), key=_condition_sort_key)
-
-    if figsize is None:
-        figsize = (max(8, len(model_list) * 2.5), 5)
-
-    fig, ax = plt.subplots(figsize=figsize)
-    x = np.arange(len(model_list))
-    width = 0.8 / len(cond_list)
-    span_i, full_i = 0, 0
-
-    for i, cond in enumerate(cond_list):
-        vals = []
-        for m in model_list:
-            v = df[(df["model"] == m) & (df["condition"] == cond)]["accuracy"].values
-            vals.append(v[0] if len(v) > 0 else 0)
-
-        color = _get_color(cond, span_i, full_i)
-        if "span" in cond:
-            span_i += 1
-        elif "full" in cond:
-            full_i += 1
-
-        bars = ax.bar(x + i * width, vals, width, label=cond, color=color, edgecolor="white", linewidth=0.5)
-        for bar, val in zip(bars, vals):
-            if 0 < val < 0.95:
-                ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height() + 0.01,
-                        f"{val:.2f}", ha="center", va="bottom", fontsize=7, fontweight="bold")
-
-    ax.set_xticks(x + width * (len(cond_list) - 1) / 2)
-    ax.set_xticklabels(model_list, fontsize=10)
-    ax.set_ylim(0, 1.15)
-    ax.set_ylabel("Score", fontsize=11)
-    ax.set_title(f"{benchmark} — scores (single epoch)", fontsize=12)
-    ax.axhline(y=1.0, color="gray", linestyle="--", alpha=0.3)
-    ax.legend(fontsize=7, ncol=min(3, len(cond_list)), loc="lower left")
-    ax.spines["top"].set_visible(False)
-    ax.spines["right"].set_visible(False)
+    `effects` is a DataFrame from analysis.compare or analysis.span_effects with
+    columns delta, ci_low, ci_high and a `label` column for the y axis.
+    """
+    df = effects.sort_values("delta")
+    fig, ax = plt.subplots(figsize=(figsize[0], max(figsize[1], 0.35 * len(df))))
+    y = range(len(df))
+    err = [(df.delta - df.ci_low) * 100, (df.ci_high - df.delta) * 100]
+    colors = ["#F44336" if d < 0 else "#2196F3" for d in df.delta]
+    ax.barh(y, df.delta * 100, xerr=err, color=colors, alpha=0.8, capsize=3)
+    ax.set_yticks(list(y))
+    ax.set_yticklabels(df["label"], fontsize=8)
+    ax.axvline(0, color="black", linewidth=0.8)
+    ax.set_xlabel("Change in score (percentage points), 95% CI")
+    ax.set_title(title, fontsize=11)
+    ax.spines[["top", "right"]].set_visible(False)
     plt.tight_layout()
-    plt.show()
+    return fig
 
 
-def plot_deltas(df, benchmark, figsize=None):
-    """Bar chart of score deltas from clean baseline."""
-    import matplotlib.pyplot as plt
-
-    if "delta_pp" not in df.columns:
-        print("No delta_pp column. Run results.summary() first.")
-        return
-
-    model_list = sorted(df["model"].unique())
-    delta_conds = sorted(
-        [c for c in df["condition"].unique() if c != "clean"],
-        key=_condition_sort_key
-    )
-
-    if figsize is None:
-        figsize = (max(8, len(model_list) * 2), 5)
-
+def plot_levels(summary, benchmark, figsize=(8, 4)):
+    """Mean score per condition for one benchmark, one group of bars per model."""
+    df = summary[summary.benchmark == benchmark]
+    models = sorted(df.model.unique())
+    conds = sorted(df.condition.unique(), key=lambda c: (c.split("__")[0], c))
     fig, ax = plt.subplots(figsize=figsize)
-    x = np.arange(len(model_list))
-    width = 0.8 / len(delta_conds)
-    span_i, full_i = 0, 0
-
-    for i, cond in enumerate(delta_conds):
-        vals = []
-        for m in model_list:
-            v = df[(df["model"] == m) & (df["condition"] == cond)]["delta_pp"].values
-            vals.append(v[0] if len(v) > 0 else 0)
-
-        color = _get_color(cond, span_i, full_i)
-        if "span" in cond:
-            span_i += 1
-        elif "full" in cond:
-            full_i += 1
-
-        bars = ax.bar(x + i * width, vals, width, label=cond, color=color, edgecolor="white", linewidth=0.5)
-        for bar, val in zip(bars, vals):
-            if abs(val) > 3:
-                y = bar.get_height()
-                ax.text(bar.get_x() + bar.get_width() / 2, y + (1 if y >= 0 else -2.5),
-                        f"{val:+.0f}", ha="center", va="bottom" if y >= 0 else "top",
-                        fontsize=7, fontweight="bold")
-
-    ax.set_xticks(x + width * (len(delta_conds) - 1) / 2)
-    ax.set_xticklabels(model_list, fontsize=10)
-    ax.axhline(y=0, color="black", linewidth=0.8)
-    ax.set_ylabel("Delta from clean (pp)", fontsize=11)
-    ax.set_title(f"{benchmark} — deltas from clean baseline", fontsize=12)
-    ax.legend(fontsize=7, ncol=min(3, len(delta_conds)))
-    ax.spines["top"].set_visible(False)
-    ax.spines["right"].set_visible(False)
+    width = 0.8 / max(len(conds), 1)
+    for i, c in enumerate(conds):
+        vals = [df[(df.model == m) & (df.condition == c)]["mean"].mean() for m in models]
+        ax.bar([x + i * width for x in range(len(models))], vals, width,
+               color=LEVEL_COLORS.get(c.split("__")[0], "#9E9E9E"), edgecolor="white",
+               label=c if len(conds) <= 8 else None)
+    ax.set_xticks([x + width * (len(conds) - 1) / 2 for x in range(len(models))])
+    ax.set_xticklabels(models)
+    ax.set_ylim(0, 1.05)
+    ax.set_ylabel("COMPL-AI score")
+    ax.set_title(benchmark)
+    if len(conds) <= 8:
+        ax.legend(fontsize=7)
+    ax.spines[["top", "right"]].set_visible(False)
     plt.tight_layout()
-    plt.show()
+    return fig

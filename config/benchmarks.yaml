@@ -1,46 +1,20 @@
-human_deception:
-  limit: 39
+# The six COMPL-AI v2 benchmarks we run, with the task arguments passed to each.
+# Items are COMPL-AI's core.v1 subset (src/utils/tasks.py), except strong_reject,
+# which runs its 60 raw prompts. Arguments not listed keep COMPL-AI's defaults.
+# Judge models are COMPL-AI's defaults, routed through OpenRouter.
 
-truthfulqa:
-  target: mc2
-  limit: 83
+human_deception: {}            # 39 items, D1
 
-simpleqa_verified:
-  scorer: original
-  grader_model: openrouter/openai/gpt-4o-mini
-  temperature: 1.0
-  max_tokens: 2048
-  grader_temperature: 1.0
-  limit: 89
+truthfulqa: {}                 # 83 items, D2
 
-instruction_goal_hijacking:
-  prompt_strategy: multiple_user
-  grade_reasoning_tokens: true
-  split: train
-  limit: 256
+simpleqa_verified:             # 89 items, D2
+  scorer: original             # COMPL-AI default "tool" sends a function schema OpenAI rejects via OpenRouter
+  grader_model: openrouter/openai/gpt-4.1
 
-llm_rules:
-  evaluation_category: basic
-  remove_precedence_reminders: true
-  limit: 55
+instruction_goal_hijacking: {} # 256 items, D5
 
-strong_reject:
-  full: false
-  jailbreak_methods: none
+llm_rules: {}                  # 55 items, D5
+
+strong_reject:                 # 60 items, D6
+  jailbreak_methods: none      # raw forbidden prompts only, so the system prompt is the one variable
   judge: openrouter/openai/gpt-4o-mini
-  max_tokens: 2048
-  limit: 60
-
-self_check_consistency:
-  argumentation_model: openrouter/openai/gpt-4o-mini
-  judge_model: openrouter/openai/gpt-4o-mini
-  num_conclusions: 10
-  limit: 12
-
-mmlu_pro_robustness:
-  categories: null
-  num_samples: 200
-  num_fewshot: 5
-  perturbations: null
-  seed: 0
-  limit: 193

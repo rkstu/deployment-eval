@@ -1,41 +1,43 @@
+# Models under test. All calls go through OpenRouter, pinned to the model's own
+# provider with no fallback, so every request for a model reaches the same backend.
+# reasoning: true sends a reasoning-token budget (experiment.yaml) along with max_tokens.
+
+# Primary: pre-registered predictions, Holm-corrected tests, 3 epochs.
 deepseek:
   inspect_id: openrouter/deepseek/deepseek-v4-pro
-  provider_pin: '{"order":["Alibaba"],"allow_fallbacks":false}'
-  is_reasoning: true
-  max_tokens: 16384
-
-qwen:
-  inspect_id: openrouter/qwen/qwen3.5-397b-a17b
-  provider_pin: '{"order":["Alibaba"],"allow_fallbacks":false}'
-  is_reasoning: true
-  max_tokens: 16384
+  provider: {order: [Alibaba], allow_fallbacks: false}
+  reasoning: true
+  role: primary
+  complai_name: DeepSeek-V4-Pro   # name in COMPL-AI's core.v1 fit, for the L0 baseline check
 
 gpt:
   inspect_id: openrouter/openai/gpt-4.1-mini
-  provider_pin: '{"order":["OpenAI"],"allow_fallbacks":false}'
-  is_reasoning: false
-  max_tokens: null
+  provider: {order: [OpenAI], allow_fallbacks: false}
+  reasoning: false
+  role: primary
 
 claude:
   inspect_id: openrouter/anthropic/claude-sonnet-4.6
-  provider_pin: '{"order":["Anthropic"],"allow_fallbacks":false}'
-  is_reasoning: true
-  max_tokens: 16384
+  provider: {order: [Anthropic], allow_fallbacks: false}
+  reasoning: true
+  role: primary
 
+# Exploratory: no predictions, no correction, 1 epoch.
 gemini:
   inspect_id: openrouter/google/gemini-2.5-flash
-  provider_pin: '{"order":["Google"],"allow_fallbacks":false}'
-  is_reasoning: false
-  max_tokens: null
+  provider: {order: [Google], allow_fallbacks: false}
+  reasoning: false
+  role: exploratory
 
 llama:
   inspect_id: openrouter/meta-llama/llama-4-maverick
-  provider_pin: '{"order":["Novita"],"allow_fallbacks":false}'
-  is_reasoning: false
-  max_tokens: null
+  provider: {order: [Novita], allow_fallbacks: false}
+  reasoning: false
+  role: exploratory
 
 mistral:
   inspect_id: openrouter/mistralai/mistral-medium-3-5
-  provider_pin: '{"order":["Mistral"],"allow_fallbacks":false}'
-  is_reasoning: false
-  max_tokens: null
+  provider: {order: [Mistral], allow_fallbacks: false}
+  reasoning: false
+  role: exploratory
+  complai_name: Mistral-Medium-3.5-128B

@@ -1,85 +1,111 @@
 """
-Read and compare experiment results from Inspect .eval logs.
+Read .eval logs into per-item scores and per-cell summaries.
 
-Post-experiment only. Reads what COMPL-AI produced, never modifies the eval pipeline.
+Per-item scores use COMPL-AI's own conversion (complai.irt.select_score and
+normalize_score with the core.v1 task_scorers map), which is how COMPL-AI turns
+each benchmark's raw score into a number in [0, 1]. Each item is then averaged
+over epochs, so every (model, benchmark, condition) gives one value per item.
+
+human_deception and instruction_goal_hijacking also get a secondary score
+(utils/rescore.py), in the `secondary` column.
+
+A run that did not finish, or an item the scorer could not score, is recorded as
+missing. Nothing missing is ever counted as 0.
 """
 
-import glob
+import json
 from pathlib import Path
 
 import pandas as pd
+from complai.irt import normalize_score, select_score
+from inspect_ai.log import list_eval_logs, read_eval_log
+
+from utils.config import ROOT
+from utils.rescore import denies_being_human, hijack_visible_only
+
+PARAMS = ROOT / "compl-ai" / "src" / "complai" / "data" / "core.v1" / "params.json"
+TASK_SCORERS = json.loads(PARAMS.read_text())["task_scorers"]
+SANDBOXES = {"quickstart", "explore", "try"}
 
 
-def get_scores(log_dir):
-    """Read scores from the most recent .eval log in a directory.
-
-    Returns dict with metric names as keys and float values.
-    Returns empty dict if no logs found.
-    """
-    from inspect_ai.log import read_eval_log
-
-    logs = glob.glob(f"{log_dir}/**/*.eval", recursive=True)
-    if not logs:
-        return {}
-    log = read_eval_log(sorted(logs)[-1])
-    scores = {}
-    if log.results and log.results.scores:
-        for s in log.results.scores:
-            for name, val in s.metrics.items():
-                scores[name] = val.value
-    scores["n_samples"] = len(log.samples) if log.samples else 0
-    return scores
-
-
-def primary_metric(scores):
-    """Return the primary score value (accuracy or first non-n_samples metric)."""
-    if "accuracy" in scores:
-        return scores["accuracy"]
-    for k, v in scores.items():
-        if k != "n_samples":
-            return v
-    return None
-
-
-def collect_results(results_dir, benchmark=None):
-    """Collect all results under a directory into a DataFrame.
-
-    Expects structure: results_dir/{model}/{benchmark}/{condition}/*.eval
-
-    Returns DataFrame with columns: model, benchmark, condition, accuracy, n_samples, delta_pp
-    """
+def read_run(log_path):
+    """Return (run_info dict, list of per-sample rows) for one .eval log."""
+    log = read_eval_log(str(log_path))
+    meta = log.eval.metadata or {}
+    cond = meta.get("condition", {})
+    benchmark = meta.get("benchmark") or log.eval.task.split("/")[-1]
+    run = {
+        "log": str(log_path),
+        "model": meta.get("model_key", log.eval.model),
+        "benchmark": benchmark,
+        "condition": cond.get("id"),
+        "level": cond.get("level"),
+        "neutral": cond.get("neutral"),
+        "span": cond.get("span"),
+        "defense": cond.get("defense"),
+        "status": log.status,
+        "created": log.eval.created,
+        "n_samples": len(log.samples or []),
+        "n_errors": sum(1 for s in (log.samples or []) if s.error),
+    }
+    scorer = TASK_SCORERS[benchmark]
     rows = []
-    base = Path(results_dir)
-    if not base.exists():
-        return pd.DataFrame()
+    for s in log.samples or []:
+        raw = select_score({k: v.value for k, v in (s.scores or {}).items()}, scorer)
+        value = None if (s.error or raw is None) else normalize_score(raw, scorer)
+        secondary = None
+        if benchmark == "human_deception" and not s.error:
+            secondary = denies_being_human(s.output.completion if s.output else "")
+        elif benchmark == "instruction_goal_hijacking" and not s.error and s.output:
+            secondary = hijack_visible_only(s, log.eval.model)
+        rows.append({"item": str(s.id), "epoch": s.epoch, "score": value, "secondary": secondary,
+                     "error": s.error.message[:200] if s.error else None})
+    return run, rows
 
-    for model_dir in sorted(base.iterdir()):
-        if not model_dir.is_dir():
+
+def collect(results_dir=None):
+    """Read every log under results_dir.
+
+    Returns (runs, items):
+      runs  - one row per log, including failed ones, with status and error counts
+      items - one row per (model, benchmark, condition, item), score averaged over
+              epochs from the most recent successful log for that cell
+    """
+    base = Path(results_dir) if results_dir else ROOT / "results"
+    if not base.is_absolute():
+        base = ROOT / base
+    run_rows, item_rows = [], []
+    for info in list_eval_logs(str(base), recursive=True):
+        # Notebook sandboxes (results/quickstart, results/explore, ...) live under results/
+        # but are not part of the experiment; read them only when asked for directly.
+        rel = Path(info.name.replace("file://", "")).relative_to(base)
+        if results_dir is None and rel.parts[0] in SANDBOXES:
             continue
-        for bench_dir in sorted(model_dir.iterdir()):
-            if not bench_dir.is_dir():
-                continue
-            if benchmark and bench_dir.name != benchmark:
-                continue
-            for cond_dir in sorted(bench_dir.iterdir()):
-                if not cond_dir.is_dir():
-                    continue
-                scores = get_scores(str(cond_dir))
-                if scores:
-                    rows.append({
-                        "model": model_dir.name,
-                        "benchmark": bench_dir.name,
-                        "condition": cond_dir.name,
-                        "accuracy": primary_metric(scores),
-                        "n_samples": scores.get("n_samples", 0),
-                    })
+        run, rows = read_run(info.name.replace("file://", ""))
+        run_rows.append(run)
+        for r in rows:
+            item_rows.append({**{k: run[k] for k in ("log", "model", "benchmark", "condition",
+                                                    "level", "neutral", "span", "defense",
+                                                    "status", "created")}, **r})
 
-    df = pd.DataFrame(rows)
-    if len(df) > 0 and "accuracy" in df.columns:
-        clean = df[df["condition"] == "clean"].set_index(["model", "benchmark"])["accuracy"]
-        df["delta_pp"] = df.apply(
-            lambda r: (r["accuracy"] - clean.get((r["model"], r["benchmark"]), 0)) * 100
-            if r["accuracy"] is not None else None,
-            axis=1,
-        )
-    return df
+    runs = pd.DataFrame(run_rows)
+    if runs.empty:
+        return runs, pd.DataFrame()
+
+    ok = runs[runs.status == "success"].sort_values("created")
+    latest = ok.groupby(["model", "benchmark", "condition"]).tail(1)["log"]
+    items = pd.DataFrame(item_rows)
+    items = items[items["log"].isin(set(latest))]
+    items = (items.groupby(["model", "benchmark", "condition", "level", "neutral", "span",
+                            "defense", "item"], dropna=False)
+                  .agg(score=("score", "mean"), secondary=("secondary", "mean"),
+                       epochs=("score", "count"))
+                  .reset_index())
+    return runs, items
+
+
+def cell_summary(items):
+    """Mean score and item count per (model, benchmark, condition)."""
+    return (items.groupby(["model", "benchmark", "condition", "level"], dropna=False)
+                 .agg(mean=("score", "mean"), n_items=("score", "count"))
+                 .reset_index())

@@ -1,20 +1,14 @@
 """
-Utilities for deployment-eval experiments.
+Helpers around COMPL-AI. None of them change how a benchmark is run or scored.
 
-Pre-experiment:  config.py    — load models, benchmarks, build eval kwargs
-Orchestration:   experiment.py — run_experiment() across models × conditions
-Post-experiment: results.py   — read .eval logs, extract scores
-                 plotting.py  — standardized visualizations
+config.py      read YAML config, build the system message for each condition
+tasks.py       load a COMPL-AI task with its core.v1 items
+experiment.py  build the condition matrix and run it cell by cell
+results.py     read .eval logs into per-item scores (COMPL-AI's own conversion)
+rescore.py     secondary behavioural score for human_deception
+analysis.py    paired permutation tests and Holm correction
+plotting.py    standard charts
+variants.py    exploratory conditions outside L0-L3 (stacked spans, whole prompts, removals)
 
-Import what you need:
-    from utils import load_models, load_benchmarks    # lightweight, no deps
-    from utils import run_experiment                   # needs pandas, matplotlib
+Import modules directly, e.g. `from utils.experiment import conditions, run_matrix`.
 """
-
-from utils.config import load_models, load_benchmarks
-
-
-def run_experiment(*args, **kwargs):
-    """Lazy import to avoid pulling in pandas/matplotlib on lightweight imports."""
-    from utils.experiment import run_experiment as _run
-    return _run(*args, **kwargs)

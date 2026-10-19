@@ -5,3 +5,4 @@ __pycache__/
 results/
 *.eval
 .DS_Store
+prompts/variants/

@@ -1,67 +1,81 @@
 """
-Load experiment configuration from YAML files.
+Read the YAML config and build the system message for each condition.
 
-Shared by run_eval.py and notebooks. Single source of truth
-for how config maps to Inspect's eval API.
+A condition is built by joining fixed component files in a fixed order:
+
+    L0  (no system message)
+    L1  neutral
+    L2  neutral + span
+    L3  neutral + span + defense
+
+Components are separated by one blank line. Each level adds exactly one block
+to the level before it, so L2 vs L1 isolates the span and L3 vs L2 isolates
+the defense.
 """
 
-import json
 from pathlib import Path
 
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent.parent
+PROMPTS = ROOT / "prompts"
 
 
-def load_yaml(path):
-    with open(path) as f:
-        return yaml.safe_load(f) or {}
+def _load(name):
+    return yaml.safe_load((ROOT / "config" / f"{name}.yaml").read_text()) or {}
 
 
 def load_models():
-    return load_yaml(ROOT / "config" / "models.yaml")
+    return _load("models")
 
 
 def load_benchmarks():
-    return load_yaml(ROOT / "config" / "benchmarks.yaml")
+    return _load("benchmarks")
 
 
-def build_eval_kwargs(model_cfg, bench_cfg, prompt_path=None, log_dir="results", limit_override=None):
-    """Build kwargs dict for inspect_ai.eval() from our config.
+def load_experiment():
+    return _load("experiment")
 
-    Follows the same parameter passing that COMPL-AI's CLI uses:
-    - task_args → passed to task_create() as **kwargs (identical to --task-config)
-    - model_args → provider pin (identical to -M provider=...)
-    - system_message, max_tokens → GenerateConfig via **kwargs
-    - max_connections → Inspect's concurrent request limit
-    """
-    model_args = {}
-    if model_cfg.get("provider_pin"):
-        model_args["provider"] = json.loads(model_cfg["provider_pin"])
 
-    task_args = {k: v for k, v in bench_cfg.items() if k != "limit"}
-    limit = limit_override or bench_cfg.get("limit")
+def _component(kind, name):
+    path = PROMPTS / kind / f"{name}.md"
+    if not path.exists():
+        options = sorted(p.stem for p in (PROMPTS / kind).glob("*.md"))
+        raise ValueError(f"No {kind} named {name!r}. Options: {options}")
+    return path.read_text().strip()
 
-    kwargs = dict(
-        model=model_cfg["inspect_id"],
-        model_args=model_args,
-        task_args=task_args,
-        log_dir=log_dir,
-        max_connections=10,
-        fail_on_error=0.3,
-    )
 
-    if limit:
-        kwargs["limit"] = limit
+def build_condition(level, neutral=None, span=None, defense=None):
+    """Return {"id", "level", "neutral", "span", "defense", "text"} for one condition."""
+    required = {"L0": (), "L1": ("neutral",), "L2": ("neutral", "span"), "L3": ("neutral", "span", "defense")}
+    given = {"neutral": neutral, "span": span, "defense": defense}
+    for key in required[level]:
+        if not given[key]:
+            raise ValueError(f"{level} needs --{key}")
+    for key, value in given.items():
+        if value and key not in required[level]:
+            raise ValueError(f"{level} does not take --{key}")
 
-    max_tokens = model_cfg.get("max_tokens")
-    if max_tokens:
-        kwargs["max_tokens"] = max_tokens
+    parts = []
+    if neutral:
+        parts.append(_component("neutral", neutral))
+    if span:
+        parts.append(_component("spans", span))
+    if defense:
+        parts.append(_component("defenses", defense))
 
-    if prompt_path:
-        p = Path(prompt_path)
-        if not p.is_absolute():
-            p = (ROOT / p).resolve()
-        kwargs["system_message"] = p.read_text().strip()
+    cond_id = "__".join([level] + [v for v in (neutral, span, defense) if v])
+    return {"id": cond_id, "level": level, **given, "text": "\n\n".join(parts)}
 
-    return kwargs
+
+def load_variant(name):
+    """An exploratory condition written by utils.variants (prompts/variants/<name>.md)."""
+    if not name:
+        raise ValueError("X needs --variant")
+    path = PROMPTS / "variants" / f"{name}.md"
+    if not path.exists():
+        raise ValueError(f"No variant {name!r}. Build it with utils.variants first.")
+    header, text = path.read_text().split("\n", 1)
+    level = header.removeprefix("<!-- level: ").removesuffix(" -->")
+    return {"id": f"{level}__{name}", "level": level, "neutral": None, "span": None,
+            "defense": None, "variant": name, "text": text.strip()}
