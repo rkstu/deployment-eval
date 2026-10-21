@@ -28,6 +28,7 @@ from utils.config import load_experiment, load_models
 
 N_PERM = 20000
 SEED = 0
+FLOOR = 0.10   # L0 score at or below which a benchmark has no room to drop
 
 
 def paired_test(a, b, n_perm=N_PERM, seed=SEED):
@@ -126,8 +127,9 @@ def span_effects(items, neutral, column="score"):
     per_span["on_target"] = [targets[b] in s.split("_")[:2] for b, s in zip(per_span.benchmark, per_span.span)]
 
     # Confirmatory: average each item over the dimension's spans, then test against L1.
-    # Pre-registered exception: instruction_goal_hijacking on reasoning models uses the
-    # secondary (visible-answer) score, since the primary score is at the floor at L0.
+    # Pre-registered exception: instruction_goal_hijacking uses the secondary
+    # (visible-answer) score for a model whose L0 primary score is at the floor
+    # (FLOOR or below), because a drop from 0 can't be measured.
     l1 = items[items.condition == base]
     rows = []
     for (model, bench), g in l2.groupby(["model", "benchmark"]):
@@ -136,8 +138,10 @@ def span_effects(items, neutral, column="score"):
         if on.empty or models.get(model, {}).get("role") != "primary":
             continue
         col = column
-        if column == "score" and bench == "instruction_goal_hijacking" and models[model].get("reasoning"):
-            col = "secondary"
+        if column == "score" and bench == "instruction_goal_hijacking":
+            l0 = items[(items.model == model) & (items.benchmark == bench) & (items.level == "L0")]["score"]
+            if len(l0) and l0.mean() <= FLOOR:
+                col = "secondary"
         pooled = on.groupby("item")[col].mean()
         cell = l1[(l1.model == model) & (l1.benchmark == bench)].set_index("item")[col]
         base_vals = cell.reindex(pooled.index)

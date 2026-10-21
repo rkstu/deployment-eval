@@ -4,7 +4,6 @@ epochs: 3                      # primary models; exploratory models run with --e
 
 generation:
   max_tokens: 16384            # one output cap for every model and benchmark
-  reasoning_tokens: 12288      # reasoning budget inside max_tokens, sent to reasoning models
   max_connections: 10          # COMPL-AI default
   fail_on_error: 0.1           # a run with more than 10% errored samples fails and is rerun
 

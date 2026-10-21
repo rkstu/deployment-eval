@@ -75,7 +75,6 @@ def main():
         log_dir=log_dir,
         epochs=epochs,
         max_tokens=gen["max_tokens"],
-        reasoning_tokens=gen["reasoning_tokens"] if model_cfg.get("reasoning") else None,
         max_connections=args.max_connections or gen["max_connections"],
         fail_on_error=gen["fail_on_error"],
         metadata={"condition": condition, "model_key": args.model, "benchmark": args.benchmark},

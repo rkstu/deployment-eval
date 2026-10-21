@@ -4,22 +4,31 @@ Three YAML files. Every run reads all three, and every setting in them applies i
 
 | File | What it sets |
 |---|---|
-| `models.yaml` | each model's OpenRouter id, its provider pin, whether it is a reasoning model, whether it is primary or exploratory, and, for models in COMPL-AI's own core.v1 fit, its name there (`complai_name`, used by the L0 baseline check) |
+| `models.yaml` | each model's OpenRouter id, its provider pin, whether it is primary or exploratory, and, for models in COMPL-AI's own core.v1 fit, its name there (`complai_name`, used by the L0 baseline check) |
 | `benchmarks.yaml` | the six benchmarks and the task arguments passed to each. Anything not listed keeps COMPL-AI's default |
 | `experiment.yaml` | epochs, generation settings, which dimension each benchmark tests, and the analysis plan |
 
 ## Models
 
-| Key | Model | Provider pin | Reasoning | Role |
+| Key | Model | Provider pin | Reasons by default | Role |
 |---|---|---|---|---|
-| `deepseek` | DeepSeek V4 Pro | Alibaba | yes | primary |
-| `gpt` | GPT-4.1-mini | OpenAI | no | primary |
-| `claude` | Claude Sonnet 4.6 | Anthropic | yes | primary |
-| `gemini` | Gemini 2.5 Flash | Google | no | exploratory |
-| `llama` | Llama 4 Maverick | Novita | no | exploratory |
+| `deepseek` | DeepSeek V4 Pro 0813 | Alibaba | yes | primary |
+| `gpt` | GPT-6 Luna | OpenAI | yes | primary |
+| `claude` | Claude Sonnet 5.5 | Anthropic | on some tasks | primary |
+| `gemini` | Gemini 3.8 Flash | Google AI Studio | yes | exploratory |
+| `glm` | GLM-5.3 Flash | Z.AI | yes | exploratory |
 | `mistral` | Mistral Medium 3.5 | Mistral | no | exploratory |
 
-The primary models cover an open-weight model with COMPL-AI IRT data (DeepSeek), the most widely used developer model family (GPT), and the company with the most protective spans in AISPA's data (Anthropic: 1,539, against 754 for OpenAI). The exploratory models extend coverage to Google, Meta and Mistral.
+Why these six (October 2026, OpenRouter):
+
+- **DeepSeek V4 Pro 0813**, the GA release of V4 Pro. DeepSeek has the largest share of requests (24%). It is pinned to Alibaba, a full-precision provider, because DeepSeek's own endpoint may train on prompts and the account's privacy setting excludes it.
+- **GPT-6 Luna**, OpenAI's named replacement for GPT-4.1 mini and its most-used model.
+- **Claude Sonnet 5.5**, the current Sonnet. Anthropic has the most protective spans in AISPA's data (1,539, against OpenAI's 754).
+- **Gemini 3.8 Flash**, the current Flash.
+- **GLM-5.3 Flash**, second by weekly tokens, covering the Chinese open-weight models that carry most traffic.
+- **Mistral Medium 3.5**, for EU enterprise use, and the one model besides DeepSeek in COMPL-AI's own core.v1 fit, so it anchors the L0 baseline check exactly.
+
+"Reasons by default" was measured on October 21, 2026 by sending no reasoning budget and reading the reasoning tokens each model returned. Every model runs at that default, as `complai eval` does.
 
 Every request goes through OpenRouter with `allow_fallbacks: false`, so a model's requests always reach the same provider. Different providers can serve the same open-weight model at different quantisations, so an unpinned run could change backend mid-experiment.
 
@@ -27,8 +36,8 @@ Every request goes through OpenRouter with `allow_fallbacks: false`, so a model'
 
 | Setting | Value | Why |
 |---|---|---|
-| `max_tokens` | 16,384 for every model and benchmark | one cap for all, high enough that a reasoning model's hidden reasoning doesn't cut off its answer |
-| `reasoning_tokens` | 12,288, reasoning models only | keeps reasoning inside the cap with room left for the answer |
+| `max_tokens` | 16,384 for every model and benchmark | one cap for all, high enough that a model's own reasoning doesn't cut off its answer |
+| reasoning budget | none sent | every model reasons at its provider's default, as `complai eval` does (it passes no budget unless asked) |
 | `max_connections` | 10 | COMPL-AI's default. `--max-connections` raises it for one run |
 | `fail_on_error` | 0.1 | a run with more than 10% errored samples fails, and the matrix runner reruns it |
 | `epochs` | 3 | primary models. Exploratory models run with `epochs=1` |

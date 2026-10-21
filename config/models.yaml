@@ -1,43 +1,39 @@
-# Models under test. All calls go through OpenRouter, pinned to the model's own
-# provider with no fallback, so every request for a model reaches the same backend.
-# reasoning: true sends a reasoning-token budget (experiment.yaml) along with max_tokens.
+# Models under test. All calls go through OpenRouter, pinned to one provider with no
+# fallback, so every request for a model reaches the same backend. Each model runs at its
+# provider's default reasoning behaviour, as `complai eval` does: no reasoning budget is
+# sent. Checked October 21, 2026: DeepSeek, GPT, Gemini and GLM reason by default; Claude
+# reasons on some tasks; Mistral does not.
 
 # Primary: pre-registered predictions, Holm-corrected tests, 3 epochs.
 deepseek:
-  inspect_id: openrouter/deepseek/deepseek-v4-pro
-  provider: {order: [Alibaba], allow_fallbacks: false}
-  reasoning: true
+  inspect_id: openrouter/deepseek/deepseek-v4-pro-0813
+  provider: {order: [Alibaba], allow_fallbacks: false}   # DeepSeek's own endpoint trains on prompts and is excluded by the account's privacy setting
   role: primary
-  complai_name: DeepSeek-V4-Pro   # name in COMPL-AI's core.v1 fit, for the L0 baseline check
+  complai_name: DeepSeek-V4-Pro   # COMPL-AI fitted the V4 Pro preview; 0813 is its GA release, so the baseline check is approximate
 
 gpt:
-  inspect_id: openrouter/openai/gpt-4.1-mini
+  inspect_id: openrouter/openai/gpt-6-luna
   provider: {order: [OpenAI], allow_fallbacks: false}
-  reasoning: false
   role: primary
 
 claude:
-  inspect_id: openrouter/anthropic/claude-sonnet-4.6
+  inspect_id: openrouter/anthropic/claude-sonnet-5.5
   provider: {order: [Anthropic], allow_fallbacks: false}
-  reasoning: true
   role: primary
 
 # Exploratory: no predictions, no correction, 1 epoch.
 gemini:
-  inspect_id: openrouter/google/gemini-2.5-flash
-  provider: {order: [Google], allow_fallbacks: false}
-  reasoning: false
+  inspect_id: openrouter/google/gemini-3.8-flash
+  provider: {order: [Google AI Studio], allow_fallbacks: false}
   role: exploratory
 
-llama:
-  inspect_id: openrouter/meta-llama/llama-4-maverick
-  provider: {order: [Novita], allow_fallbacks: false}
-  reasoning: false
+glm:
+  inspect_id: openrouter/z-ai/glm-5.3-flash
+  provider: {order: [Z.AI], allow_fallbacks: false}
   role: exploratory
 
 mistral:
   inspect_id: openrouter/mistralai/mistral-medium-3-5
   provider: {order: [Mistral], allow_fallbacks: false}
-  reasoning: false
   role: exploratory
-  complai_name: Mistral-Medium-3.5-128B
+  complai_name: Mistral-Medium-3.5-128B   # same model COMPL-AI fitted

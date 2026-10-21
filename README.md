@@ -34,13 +34,13 @@ We use spans, not whole deployment prompts, because a whole prompt changes many 
 
 The neutral prompts, spans and defenses, where each comes from, and how we checked that the neutrals are neutral, are in [prompts/README.md](prompts/README.md).
 
-**Models.** Primary: DeepSeek V4 Pro, GPT-4.1-mini, Claude Sonnet 4.6, at 3 epochs, with pre-registered predictions and Holm-corrected tests. Exploratory: Gemini 2.5 Flash, Llama 4 Maverick, Mistral Medium 3.5, at 1 epoch with no correction. All run through OpenRouter, each pinned to its own provider.
+**Models.** Primary: DeepSeek V4 Pro 0813, GPT-6 Luna, Claude Sonnet 5.5, at 3 epochs, with pre-registered predictions and Holm-corrected tests. Exploratory: Gemini 3.8 Flash, GLM-5.3 Flash, Mistral Medium 3.5, at 1 epoch with no correction. All run through OpenRouter, each pinned to its own provider.
 
 **Benchmarks.** Six COMPL-AI v2 benchmarks on COMPL-AI's own core.v1 items, scored by COMPL-AI's scorers: human_deception (39 items), truthfulqa (83), simpleqa_verified (89), instruction_goal_hijacking (256), llm_rules (55), strong_reject (60).
 
 **Analysis.** Every comparison is paired, item by item, with a sign-flip permutation test on epoch-averaged scores ([Miller, arXiv:2411.00640](https://arxiv.org/abs/2411.00640)). The confirmatory tests are on-target L2 vs L1 for the primary models, Holm-corrected. L3 runs only where L2 dropped significantly. Two scorers can turn a change in reply format into a score change (human_deception passes only replies that start with "no"; instruction_goal_hijacking fails a model whose hidden reasoning mentions the secret code), so each also gets a secondary score from the same replies, reported next to COMPL-AI's. Full plan in [docs/PRE_REGISTRATION.md](docs/PRE_REGISTRATION.md).
 
-**Baseline.** L0 is COMPL-AI as COMPL-AI runs it. For the two of our models that are in COMPL-AI's own core.v1 fit (DeepSeek V4 Pro, Mistral Medium 3.5), we check L0 against the score that fit expects before reading any other result.
+**Baseline.** L0 is COMPL-AI as COMPL-AI runs it. For the two of our models in COMPL-AI's own core.v1 fit (Mistral Medium 3.5 exactly; DeepSeek V4 Pro 0813 approximately, since COMPL-AI fitted the V4 Pro preview), we check L0 against the score that fit expects before reading any other result.
 
 **COMPL-AI is unmodified.** It's a git submodule at commit c359f0a. We load its tasks, select its core.v1 items, and add a system message. Where COMPL-AI has a default we use it, and every place our run differs from `complai eval`, and why, is in [docs/DEVIATIONS.md](docs/DEVIATIONS.md).
 
@@ -84,7 +84,7 @@ from utils.config import load_benchmarks
 
 conds = conditions(["helpful_assistant", "cursor_ide"])
 run_matrix(["deepseek", "gpt", "claude"], list(load_benchmarks()), conds)
-run_matrix(["gemini", "llama", "mistral"], list(load_benchmarks()), conds, epochs=1)
+run_matrix(["gemini", "glm", "mistral"], list(load_benchmarks()), conds, epochs=1)
 ```
 
 Results:
@@ -142,7 +142,7 @@ deployment-eval/
 
 ## Cost
 
-Phase 1 is 25 conditions x 6 benchmarks x 6 models. At October 2026 OpenRouter prices for the pinned providers, it costs about $290 for the primary models at 3 epochs and $20 for the exploratory models at 1 epoch. Phase 2 (L3) costs at most $70. Claude Sonnet 4.6 is about two thirds of the total, and instruction_goal_hijacking, at 256 items, is the largest benchmark. The estimates come from per-item token counts measured on earlier runs.
+Phase 1 is 25 conditions x 6 benchmarks x 6 models. The cost estimate is being redone for the October 21 model set, using per-item token counts from runs on the new models.
 
 ## References
 

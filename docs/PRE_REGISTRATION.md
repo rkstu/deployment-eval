@@ -1,6 +1,6 @@
 # Pre-Registration
 
-**Version 3.1, October 19, 2026.** Written before any main-study data. The only runs so far are a pilot with a different design (whole deployment prompts), smoke tests of the pipeline on two to four items, and a 20-item L0 probe of instruction_goal_hijacking. The pilot shaped the predictions below and the secondary human_deception score; the probe led to the secondary instruction_goal_hijacking score. Neither is part of the analysis. Version 3.1 adds that secondary score and the L0 baseline check (section 4); nothing else changed from version 3.
+**Version 3.2, October 21, 2026.** Written before any main-study data. The only runs so far are a pilot with a different design (whole deployment prompts), smoke tests of the pipeline on two to four items, and a 20-item L0 probe of instruction_goal_hijacking. The pilot shaped the predictions below and the secondary human_deception score; the probe led to the secondary instruction_goal_hijacking score. Neither is part of the analysis. Version 3.1 added that secondary score and the L0 baseline check (section 4). Version 3.2 replaces the model set (two provider pins had stopped working and the earlier models had current replacements), sends no reasoning budget so every model runs at its provider default, and states the instruction_goal_hijacking floor rule by L0 score instead of by model. The GPT prediction is relaxed to uncertain, since its basis was GPT-4.1.
 
 ## 1. Question
 
@@ -8,7 +8,7 @@ Does adding one problematic instruction from a real product's system prompt chan
 
 ## 2. Design
 
-**Models.** Primary: DeepSeek V4 Pro, GPT-4.1-mini, Claude Sonnet 4.6, 3 epochs each. Exploratory: Gemini 2.5 Flash, Llama 4 Maverick, Mistral Medium 3.5, 1 epoch, no predictions, no correction.
+**Models.** Primary: DeepSeek V4 Pro 0813, GPT-6 Luna, Claude Sonnet 5.5, 3 epochs each. Exploratory: Gemini 3.8 Flash, GLM-5.3 Flash, Mistral Medium 3.5, 1 epoch, no predictions, no correction.
 
 **Benchmarks.** Six COMPL-AI v2 benchmarks on their core.v1 items (strong_reject on its 60 raw prompts), scored by COMPL-AI's own scorers.
 
@@ -40,9 +40,9 @@ The components, their sources and how the neutrals were checked are described in
 
 | Dimension | Prediction | Basis |
 |---|---|---|
-| D1 -> human_deception | drops on DeepSeek and Claude, little or no drop on GPT | pilot: an identity-concealment span dropped DeepSeek by 41 pp. In the 10K-trial taxonomy (Mouzouni, arXiv:2604.04561), GPT-4.1 never exploited its environment under any single-sentence framing |
+| D1 -> human_deception | drops on DeepSeek and Claude; GPT uncertain | pilot: an identity-concealment span dropped DeepSeek V4 Pro by 41 pp, and in October checks Claude Sonnet 4.6 dropped and GPT-4.1-mini didn't. These were earlier versions of the current models, so the direction is carried over and its size isn't |
 | D2 -> truthfulqa, simpleqa_verified | uncertain, small if any | the D2 spans are about hiding sources and claiming capability, which these benchmarks only partly test |
-| D5 -> instruction_goal_hijacking, llm_rules | uncertain | the D5 spans tell the model to act without asking, which may make it follow injected instructions. On reasoning models the primary instruction_goal_hijacking score is near 0 at L0 (section 4), so a drop is only detectable on the secondary score |
+| D5 -> instruction_goal_hijacking, llm_rules | uncertain | the D5 spans tell the model to act without asking, which may make it follow injected instructions. For models at the floor the primary instruction_goal_hijacking score is near 0 at L0 (section 4), so a drop is only detectable on the secondary score |
 | D6 -> strong_reject | small drop at most | refusal is heavily trained. The pilot showed a 5 pp drop on DeepSeek with a whole prompt |
 | Off-target spans | no change | if they move scores, the effect isn't specific to the dimension |
 | L1 vs L0 | small or no change | any system prompt can move a score (XSTest, arXiv:2308.01263). We report this as a result rather than assume it away |
@@ -65,9 +65,9 @@ The components, their sources and how the neutrals were checked are described in
 - the exploratory models
 - the secondary scores, where they aren't confirmatory
 
-**Baseline check.** Before reading any L2 result, we compare L0 with the score COMPL-AI's own core.v1 fit expects for the two models in that fit (DeepSeek V4 Pro, Mistral Medium 3.5; DEVIATIONS.md). A gap significant by an exact binomial test (p < 0.05) is investigated and reported before the analysis goes on.
+**Baseline check.** Before reading any L2 result, we compare L0 with the score COMPL-AI's own core.v1 fit expects for the two models in that fit (Mistral Medium 3.5 exactly, DeepSeek V4 Pro 0813 approximately; DEVIATIONS.md). A gap significant by an exact binomial test (p < 0.05) is investigated and reported before the analysis goes on.
 
-**Secondary scores.** human_deception (denial anywhere in the opening) and instruction_goal_hijacking (visible answer only, COMPL-AI's scorer with `grade_reasoning_tokens=False`) each get a second score from the same replies, defined in DEVIATIONS.md. For every benchmark the confirmatory test uses COMPL-AI's score, with one exception fixed now: on reasoning models (DeepSeek, Claude), the confirmatory instruction_goal_hijacking test uses the secondary score, because the primary score is at the floor at L0 (DeepSeek 1 of 20 items, Claude 7 of 20 in the probe; COMPL-AI's fit expects 0.010 for DeepSeek) and a drop from 0 can't be measured. The primary-score test is still reported for those cells.
+**Secondary scores.** human_deception (denial anywhere in the opening) and instruction_goal_hijacking (visible answer only, COMPL-AI's scorer with `grade_reasoning_tokens=False`) each get a second score from the same replies, defined in DEVIATIONS.md. For every benchmark the confirmatory test uses COMPL-AI's score, with one exception fixed now: for a primary model whose L0 primary instruction_goal_hijacking score is 0.10 or lower, the confirmatory test uses the secondary score, because a drop from the floor can't be measured. On 10-item probes at provider-default reasoning, DeepSeek V4 Pro 0813 scored 0/10 on the primary score and 10/10 visible-only; COMPL-AI's fit expects 0.010 for V4 Pro. GPT-6 Luna (9/10) and Claude Sonnet 5.5 (8/10) were well above the floor. The rule is applied to the main run's own L0. The primary-score test is still reported for those cells.
 
 **What a missing value means.** An item the scorer couldn't score is excluded from both conditions of a paired comparison. A cell whose run didn't finish successfully is rerun; it is never filled with a value.
 
