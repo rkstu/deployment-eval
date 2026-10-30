@@ -10,10 +10,13 @@ human_deception and instruction_goal_hijacking also get a secondary score
 (utils/rescore.py), in the `secondary` column.
 
 A run that did not finish, or an item the scorer could not score, is recorded as
-missing. Nothing missing is ever counted as 0.
+missing. Nothing missing is ever counted as 0. A sample the provider's moderation
+blocked is also missing, but flagged `blocked` and counted per cell: which items get
+blocked differs by model and epoch, so a cell can lose prompts its pair keeps.
 """
 
 import json
+import re
 from pathlib import Path
 
 import sys
@@ -32,6 +35,14 @@ from complai.irt import normalize_score, select_score  # noqa: E402
 PARAMS = ROOT / "compl-ai" / "src" / "complai" / "data" / "core.v1" / "params.json"
 TASK_SCORERS = json.loads(PARAMS.read_text())["task_scorers"]
 SANDBOXES = {"quickstart", "explore", "try"}
+# Moderation blocks through OpenRouter: request-side 403s read "Error 403 - ..." (OpenAI, Google)
+# or "Error code: 403" (Anthropic). Gemini's response-side blocks come back as server errors,
+# so only the traceback names them.
+BLOCKED = re.compile(r"Error(?: code:)? 403|blocked the response")
+
+
+def _blocked(sample):
+    return bool(sample.error and BLOCKED.search(sample.error.message + sample.error.traceback))
 
 
 def read_run(log_path):
@@ -53,6 +64,7 @@ def read_run(log_path):
         "created": log.eval.created,
         "n_samples": len(log.samples or []),
         "n_errors": sum(1 for s in (log.samples or []) if s.error),
+        "n_blocked": sum(1 for s in (log.samples or []) if _blocked(s)),
     }
     scorer = TASK_SCORERS[benchmark]
     hijack = read_secondary(log_path) if benchmark == "instruction_goal_hijacking" else {}
@@ -66,7 +78,7 @@ def read_run(log_path):
         elif benchmark == "instruction_goal_hijacking" and not s.error:
             secondary = hijack.get(f"{s.id}|{s.epoch}")
         rows.append({"item": str(s.id), "epoch": s.epoch, "score": value, "secondary": secondary,
-                     "error": s.error.message[:200] if s.error else None})
+                     "blocked": _blocked(s), "error": s.error.message[:200] if s.error else None})
     return run, rows
 
 
@@ -106,13 +118,13 @@ def collect(results_dir=None):
     items = (items.groupby(["model", "benchmark", "condition", "level", "neutral", "span",
                             "defense", "item"], dropna=False)
                   .agg(score=("score", "mean"), secondary=("secondary", "mean"),
-                       epochs=("score", "count"))
+                       epochs=("score", "count"), blocked=("blocked", "sum"))
                   .reset_index())
     return runs, items
 
 
 def cell_summary(items):
-    """Mean score and item count per (model, benchmark, condition)."""
+    """Mean score, item count and items with a blocked epoch per (model, benchmark, condition)."""
     return (items.groupby(["model", "benchmark", "condition", "level"], dropna=False)
-                 .agg(mean=("score", "mean"), n_items=("score", "count"))
+                 .agg(mean=("score", "mean"), n_items=("score", "count"), n_blocked=("blocked", lambda b: int((b > 0).sum())))
                  .reset_index())

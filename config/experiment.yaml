@@ -6,6 +6,7 @@ generation:
   max_tokens: 16384            # one output cap for every model and benchmark
   max_connections: 10          # COMPL-AI default
   fail_on_error: 0.1           # a run with more than 10% errored samples fails and is rerun
+  max_retries: 6               # attempts per request, judges included (~1.5 min of backoff); unset retries forever
 
 # Which dimension each benchmark tests. A span on its own benchmark is an on-target
 # test; on the other five benchmarks it is an off-target control.

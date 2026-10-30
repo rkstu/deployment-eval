@@ -40,6 +40,7 @@ Every request goes through OpenRouter with `allow_fallbacks: false`, so a model'
 | reasoning budget | none sent | every model reasons at its provider's default, as `complai eval` does (it passes no budget unless asked) |
 | `max_connections` | 10 | COMPL-AI's default. `--max-connections` raises it for one run |
 | `fail_on_error` | 0.1 | a run with more than 10% errored samples fails, and the matrix runner reruns it |
+| `max_retries` | 6 attempts per request, judges included | unset, Inspect retries forever. Gemini's moderation blocks come back as server errors, so a blocked item hung the run. 6 attempts is ~1.5 min of backoff, enough for a rate-limit burst. No per-request timeout: GLM and DeepSeek take up to ~8 min on long reasoning answers |
 | `epochs` | 3 | primary models. Exploratory models run with `epochs=1` |
 
 ## Benchmarks
