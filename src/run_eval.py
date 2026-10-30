@@ -77,6 +77,7 @@ def main():
         max_tokens=gen["max_tokens"],
         max_connections=args.max_connections or gen["max_connections"],
         fail_on_error=gen["fail_on_error"],
+        max_retries=gen["max_retries"],
         metadata={"condition": condition, "model_key": args.model, "benchmark": args.benchmark},
     )
     if condition["text"]:

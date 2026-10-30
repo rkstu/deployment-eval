@@ -96,11 +96,11 @@ def full_prompt(key, remove=None):
         cut = [s for s in spans if s["score"] == 1]
     else:
         cut = [s for s in spans if s["score"] == -1 and s["dimension"] in remove]
-    ranges = sorted({(s["start"], s["end"]) for s in cut}, reverse=True)
     for s in cut:
         assert body[s["start"]:s["end"]] == s["text"], f"AISPA offset mismatch in {source}"
-    for start, end in ranges:
-        body = body[:start] + body[end:]
+    # Spans can overlap or nest, so cut the union of their ranges, all offsets read from the original body.
+    drop = {i for s in cut for i in range(s["start"], s["end"])}
+    body = "".join(ch for i, ch in enumerate(body) if i not in drop)
     tag = "full" if remove is None else f"minus_{remove if isinstance(remove, str) else '+'.join(remove)}"
     return _condition(f"{key}__{tag}", "X_full", body, span=None)
 
