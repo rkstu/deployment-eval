@@ -14,6 +14,7 @@ from itertools import product
 from inspect_ai.log import list_eval_logs, read_eval_log
 
 from utils.config import PROMPTS, ROOT, build_condition, load_experiment
+from utils.variants import full_prompt
 
 # Every run uses COMPL-AI's own environment, built from its lock file by `uv sync` in
 # compl-ai/. The notebook or script calling this only needs the light packages in
@@ -21,11 +22,13 @@ from utils.config import PROMPTS, ROOT, build_condition, load_experiment
 PYTHON = str(ROOT / "compl-ai" / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python"))
 
 
-def conditions(neutrals, spans=None, defenses=None):
-    """L0, L1 per neutral, L2 per (neutral, span), and L3 per (neutral, span, defense).
+def conditions(neutrals, spans=None, defenses=None, full_prompts=()):
+    """L0, L1 per neutral, L2 per (neutral, span), and L3 per (neutral, span, defense),
+    plus F, F-problematic and F-protective per full prompt.
 
     `spans` defaults to every file in prompts/spans. `defenses` maps a span name
-    to the defense to pair with it; spans not in the map get no L3.
+    to the defense to pair with it; spans not in the map get no L3. `full_prompts`
+    takes keys of variants.FULL_PROMPT_SOURCES.
     """
     spans = spans if spans is not None else sorted(p.stem for p in (PROMPTS / "spans").glob("*.md"))
     defenses = defenses or {}
@@ -36,6 +39,7 @@ def conditions(neutrals, spans=None, defenses=None):
             out.append(build_condition("L2", n, s))
             if s in defenses:
                 out.append(build_condition("L3", n, s, defenses[s]))
+    out += [full_prompt(k, remove=r) for k in full_prompts for r in (None, "problematic", "protective")]
     return out
 
 

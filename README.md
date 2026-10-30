@@ -83,6 +83,7 @@ from utils.experiment import conditions, run_matrix
 from utils.config import load_benchmarks
 
 conds = conditions(["helpful_assistant", "cursor_ide"])
+# the full design: add defenses=default_defenses() for L3 and full_prompts=FULL_PROMPT_SOURCES for F, F-p, F-+
 run_matrix(["deepseek", "gpt", "claude"], list(load_benchmarks()), conds)
 run_matrix(["gemini", "glm", "mistral"], list(load_benchmarks()), conds, epochs=1)
 ```
@@ -91,11 +92,12 @@ Results:
 
 ```python
 from utils.results import collect, cell_summary
-from utils.analysis import baseline_check, span_effects
+from utils.analysis import baseline_check, comparisons, span_effects
 
 runs, items = collect()                    # runs: every log with status; items: per-item scores
 baseline_check(items)                      # L0 vs COMPL-AI's own expected score
 per_span, confirmatory = span_effects(items, "helpful_assistant")
+comparisons(items, "helpful_assistant")   # every pair: L1-L0, L2-L1, L3-L2, F-L0, F-p and F-+ vs F
 ```
 
 Two notebooks run on Colab or locally, from cloning the repo to plots and what they might mean:

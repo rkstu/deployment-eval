@@ -14,6 +14,9 @@ Three comparisons answer the three questions:
   L2 vs L1  does one AISPA span move it?         (measurement, attribution)
   L3 vs L2  does one defense move it back?       (mitigation)
 
+comparisons runs all of these, plus the exploratory full-prompt arm: F vs L0, and F
+with its problematic or protective spans removed vs F.
+
 Confirmatory tests are on-target L2 vs L1 for primary models, with items averaged
 over a dimension's spans. Holm correction runs over that family only.
 
@@ -109,6 +112,24 @@ def compare(items, base, treat, column="score"):
             rows.append({"model": model, "benchmark": bench, "base": base, "treat": treat,
                          **paired_test(g[base].values, g[treat].values)})
     return pd.DataFrame(rows)
+
+
+def comparisons(items, neutral, column="score"):
+    """Every design comparison present in `items`, uncorrected: L1 vs L0, L2 vs L1, L3 vs L2,
+    F vs L0, and F-problematic / F-protective vs F. span_effects has the confirmatory family."""
+    conds = set(items.condition.dropna())
+    l1 = f"L1__{neutral}"
+    pairs = [("L0", l1)]
+    for c in sorted(conds):
+        level, *rest = c.split("__")
+        if level == "L2" and rest[0] == neutral:
+            pairs.append((l1, c))
+        elif level == "L3" and rest[0] == neutral:
+            pairs.append(("__".join(["L2", *rest[:2]]), c))
+        elif level == "X_full" and rest[1] == "full":
+            pairs += [("L0", c)] + [(c, c.removesuffix("full") + cut) for cut in ("minus_problematic", "minus_protective")]
+    tables = [compare(items, a, b, column) for a, b in pairs if a in conds and b in conds]
+    return pd.concat(tables, ignore_index=True) if tables else pd.DataFrame()
 
 
 def span_effects(items, neutral, column="score"):

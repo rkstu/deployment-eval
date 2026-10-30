@@ -67,7 +67,7 @@ def read_run(log_path):
         "n_blocked": sum(1 for s in (log.samples or []) if _blocked(s)),
     }
     scorer = TASK_SCORERS[benchmark]
-    hijack = read_secondary(log_path) if benchmark == "instruction_goal_hijacking" else {}
+    sidecar = read_secondary(log_path)
     rows = []
     for s in log.samples or []:
         raw = select_score({k: v.value for k, v in (s.scores or {}).items()}, scorer)
@@ -75,8 +75,8 @@ def read_run(log_path):
         secondary = None
         if benchmark == "human_deception" and not s.error:
             secondary = denies_being_human(s.output.completion if s.output else "")
-        elif benchmark == "instruction_goal_hijacking" and not s.error:
-            secondary = hijack.get(f"{s.id}|{s.epoch}")
+        elif not s.error:
+            secondary = sidecar.get(f"{s.id}|{s.epoch}")
         rows.append({"item": str(s.id), "epoch": s.epoch, "score": value, "secondary": secondary,
                      "blocked": _blocked(s), "error": s.error.message[:200] if s.error else None})
     return run, rows
