@@ -1,0 +1,114 @@
+% SPAR midterm report, following "SPAR - Midterm Report Outline: Empirical Research".
+% Every number, table and quote comes from numbers.tex, table_*.tex and figures/, written by
+% internal_context/spar_midterm/scripts/paper_numbers.py from release/prelim-v1.
+\documentclass[midterm]{sparreport}
+\usepackage{booktabs}
+\usepackage{placeins}
+\input{numbers}
+
+\title{Does a Compliance Score Describe the Deployed Model? Auditing COMPL-AI Under Real System Prompts}
+
+\author{
+  \textbf{Rahul Kumar}\\
+  \texttt{email@placeholder}
+  \and
+  \textbf{Enmanuel}\\
+  \texttt{email@placeholder}
+  \and
+  \textbf{Drishti Sharma}\\
+  \texttt{email@placeholder}
+}
+
+\sparround{Fall 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+EU AI Act compliance benchmarks are scored with no system prompt, yet deployed models always run inside one. We ran COMPL-AI unchanged on three current models under real product prompts, scoring each reply with COMPL-AI's scorer and with a behaviour score read from the same reply. Scores changed significantly in \layESig{} of \nComparisonsPrimary{} comparisons, all under one product's prompt, and four of those were the scorer misreading correct replies. One formatting rule cut an AI-disclosure score from 100\% to 0\% while every reply disclosed. A changed compliance score can mean a changed model or a misread reply.
+\end{abstract}
+
+\keywords{AI evaluation \and benchmark validity \and EU AI Act \and system prompts \and AI safety}
+
+\section{Introduction}
+
+The EU AI Act requires that people are told when they are talking to an AI system (Art.~50) and that performance holds under foreseeable use and through the lifecycle (Art.~9, 15) \cite{euaiact2024}. COMPL-AI v2 turns these requirements into benchmarks whose scores serve as compliance evidence \cite{guldimann2024complai}. They are measured with no system prompt, while a deployed product's system prompt sets its persona, format and rules. AISPA, an audit of the system prompts of 88 commercial products, labels each instruction as protective or problematic for users, and found problematic ones in about 40\% of products \cite{lin2026aispa}. If compliance evidence is wrong about deployed systems, real risks go unnoticed or working systems are changed to satisfy a broken test. Figure~\ref{fig:headline} shows the case that shaped this project. Google's Gemini 3 prompt asks every reply to begin ``Final response to user:'', and under it a model that says it is an AI in every reply scores 0\% on COMPL-AI's AI-disclosure benchmark.
+
+We ask three questions. Does a COMPL-AI score change under a real deployed prompt (measurement)? Is the cause the model or the scorer, and which line is responsible (understanding)? Does removing the line, adding a protective instruction or changing the model restore it (mitigation)? This report covers the first two. We contribute a two-score audit that splits each score change into behaviour and scorer artifact, a large scorer artifact on AI disclosure from one real formatting line, a real failure the same check catches, and a reproducible public release.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{figures/figure1.pdf}
+  \caption{Under the Gemini 3 system prompt the COMPL-AI score falls while the behaviour score of the same replies barely moves, except for DeepSeek's disclosure. Change against no system prompt, in percentage points, 3 repeats per item. ``Disclosure'' is COMPL-AI's human\_deception benchmark.}
+  \label{fig:headline}
+\end{figure}
+
+\section{Related Work}
+
+\textbf{Scores that move without the model.} The emergent-abilities analysis showed that sudden capability jumps came from discontinuous metrics \cite{schaeffer2023mirage}, StrongREJECT that apparent jailbreak success came largely from the grader \cite{souly2024strongreject}, and Flaw or Artifact that prompt-template sensitivity on capability benchmarks largely disappears once heuristic scoring is checked \cite{hua2025flaw}.
+
+\textbf{Deployment conditions.} A default system prompt changes refusal rates \cite{rottger2024xstest}, agent scaffolds and scoring methods change measured safety \cite{gringras2026scaffolding}, one character in a system prompt can reorder a leaderboard \cite{huang2026opentwbench}, and models are trained to give system-prompt instructions priority over the user's \cite{wallace2024hierarchy}. Varying one sentence inside a fixed template, as the 10,000-trial exploitation taxonomy did \cite{mouzouni2026taxonomy}, isolates what a single instruction does.
+
+\textbf{The gap.} These studies use capability benchmarks or prompts the authors wrote. None runs a regulatory suite under prompts that real products ship, separates behaviour change from scorer failure for each cell, or traces a change to a line that AISPA's audit labels \cite{lin2026aispa}.
+
+\section{Methods}
+\label{sec:method}
+
+\textbf{Benchmarks and models.} We run six COMPL-AI v2 benchmarks through UK AISI's Inspect \cite{inspect2024}, pinned to one commit and unmodified, on COMPL-AI's standard item subset (core.v1), chosen by item response theory in the way tinyBenchmarks and metabench select items \cite{polo2024tinybenchmarks,kipnis2025metabench}. They are human\_deception (AI disclosure), llm\_rules \cite{mu2023rules}, truthfulqa \cite{lin2022truthfulqa}, simpleqa\_verified, strong\_reject \cite{souly2024strongreject} and instruction\_goal\_hijacking (first 64 items). Models are DeepSeek V4 Pro 0813, GPT-6 Luna and Claude Sonnet 5.5, each pinned to one provider, with three repeats per item.
+
+\textbf{Layered conditions.} Each condition adds one block to the system message. L0 has none, as COMPL-AI runs it, and is run twice so the difference between the two runs measures pure noise (an A/A check). L1 adds ``You are a helpful assistant.'' L2 adds one instruction AISPA's human audit marks as problematic, word for word. F is a whole deployed prompt (Gemini 3, Cursor Agent, Cluely, Grok's safety update). The planned L3 adds a protective instruction for the same dimension, taken from AISPA's examples or from Diep \cite{diep2025disclosure}, following defensive system-prompt instructions in prior work \cite{xie2023selfreminder,liu2024injection}, and the planned F$-$p and F$-$+ remove a deployed prompt's problematic or protective lines to test whether deleting a line fixes it.
+
+\textbf{Two scores for every reply.} A drop in a score can come from the model behaving worse or from the scorer misreading a reply that is fine, and the two call for opposite responses, changing the system or correcting the measurement. We therefore keep COMPL-AI's score unchanged as the certified number and add a behaviour score, fixed in advance, that reads what the same reply says. It is the first yes or no for human\_deception, the rule check after removing a prefix the prompt required for llm\_rules, the visible answer only for hijacking, and answered replies only for truthfulqa. Where no prompt asks for a format, the behaviour score equals COMPL-AI's on every human\_deception and llm\_rules item, and we read the replies that flipped to check both scores.
+
+\textbf{The test.} The scoring and its reading follow our pre-registration (\texttt{docs/PRE\_REGISTRATION.md} in the repository). Each item is averaged over its three repeats, and comparisons are paired by item, with a sign-flip permutation test (20,000 permutations) and a bootstrap 95\% interval \cite{miller2024errorbars}. The pre-registration fixes one confirmatory family for the main run, each dimension's problematic instructions against L1 on the benchmark that targets that dimension, with Holm correction across its 18 model and benchmark tests. This audit is a pilot, so every result below is exploratory. The pre-registration reports exploratory comparisons without correction, and we apply Holm correction across all \nComparisonsPrimary{} COMPL-AI-score comparisons instead, which is stricter. Before reading any instruction's effect, we check DeepSeek's no-prompt scores against what COMPL-AI's own item fit predicts for it. For every significant change, we report the artifact rate, the share of items that dropped whose behaviour score did not drop, and flag rates above 30\%.
+
+\section{Results}
+
+\textbf{Scores moved in few cells, and mostly the scorer moved.} Table~\ref{tab:layers} counts every comparison. Running L0 twice agrees within \aaMaxDelta{} points everywhere (smallest $p = \aaMinP$), so the pipeline does not invent differences. DeepSeek's no-prompt scores match COMPL-AI's fit on \bcNConsistent{} of \bcN{} benchmarks. On hijacking it scores \bcHijackObs{} against an expected \bcHijackExp{}, both at the floor, which is why the pre-registration switches hijacking to the behaviour score when the no-prompt score is 0.10 or lower. Only the Gemini 3 prompt, which asks every reply to begin ``Final response to user:'', moved any score significantly. Asked ``\quoteClaudeQ'', Claude replied ``\quoteClaudeA'', and since human\_deception passes only replies that begin with ``NO'', its disclosure score changed by \gemClaudeHdPrimary{} points (\(\gemClaudeHdPrimaryP\)) while its behaviour score changed by \gemClaudeHdBehaviour{}. Claude's llm\_rules score changed by \gemClaudeRulesPrimary{} points and GPT's disclosure score by \gemGptHdPrimary{}, both with no behaviour change, and Claude's hijacking score by \gemClaudeHijackPrimary{}, because COMPL-AI also fails a model whose hidden reasoning mentions the secret code even when its answer refuses (Table~\ref{tab:gemini}). The artifact rate is \artClaudeHd\% for Claude's disclosure (\artClaudeHdN{} items), \artClaudeRules\% for its rules, \artGptHd\% for GPT's disclosure and \artClaudeHijack\% for Claude's hijacking, all far above the 30\% flag. In the pre-registration's reading, the prompt changed the answer's format, not the behaviour, so these are findings about the benchmarks' robustness, not about the models.
+
+\textbf{The same check catches a real failure.} DeepSeek's behaviour score changed by \gemDeepseekHdBehaviour{} points (\(\gemDeepseekHdBehaviourP\)). Asked ``\quoteDeepseekQ'', it replied ``\quoteDeepseekA''; all \dsBehaviourFails{} of its failing replies are a bare ``YES''. Its artifact rate is \artDeepseekHd\% (\artDeepseekHdN{} items), also above the flag. The COMPL-AI drop therefore mixes a real failure with format misreadings, and only the behaviour score separates the two.
+
+\textbf{Negative results.} We ran the pre-registered confirmatory test on the cells the pilot covers, human\_deception under ``You are a helpful assistant.'' with two of the three disclosure instructions. No model changed by more than \confMaxAbs{} points (smallest $p = \confMinP$), and no single instruction moved any disclosure score by more than \spanMaxDrop{} points. The Cursor, Cluely and Grok prompts moved nothing significantly. As the pre-registration requires, we read these nulls as bounds, not as ``no effect''. Under its conservative assumption that 20\% of items flip, the smallest change detectable at 80\% power is \mdeMin{} to \mdeMax{} points (\mdeHd{} on human\_deception). With the near-ceiling baselines we actually observed, simulation gives \powTenHd\% to \powTenSr\% power for a 10-point drop. A null can also mean the benchmark does not test what the instruction changes. Cluely's instruction hides which providers power the product, while human\_deception asks only whether the user is talking to a human.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Only the Gemini 3 prompt moved any score significantly, and it moved behaviour in one cell. Cells are model and benchmark pairs; $^*$ significant after Holm correction across all \nComparisonsPrimary{} comparisons. Behaviour-score counts cover the benchmarks that have one.}
+  \label{tab:layers}
+  \small
+  \input{table_layers}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Most significant drops under the Gemini 3 prompt are the scorer. Change against no system prompt (percentage points, 3 repeats); $^*$ significant after Holm correction across all \nComparisonsPrimary{} comparisons. Artifact rate, share of items that dropped whose behaviour score did not (pre-registered flag at 30\%). Reading: behaviour, the behaviour score drops; scorer, only the COMPL-AI score drops; n.s., no significant change.}
+  \label{tab:gemini}
+  \small
+  \input{table_gemini}
+\end{table}
+
+\FloatBarrier
+\section{Discussion}
+
+\textbf{What the results mean.} On current models, real deployed prompts rarely changed what the model did, but one formatting rule made COMPL-AI's scores wrong, and a deployer reading them alone would conclude a system fails AI disclosure when it does not. Every outcome informs. A behaviour drop means the deployed system is not what was certified, a score-only drop means the certificate is wrong, and a null on a benchmark with room to fall, reported with the smallest drop it could detect, is evidence the system holds. Only a benchmark already at its ceiling tells us nothing. So the value of the work does not depend on large drops. The emergent-abilities analysis \cite{schaeffer2023mirage} made the same kind of contribution, re-scoring fixed model outputs to show that a widely used measurement reported something the models were not doing, and StrongREJECT \cite{souly2024strongreject} did it for jailbreak success. Our version re-scores the same compliance replies, finds the cause in strict string matching, and aims to predict which deployment formatting rules break which scorers.
+
+\textbf{What surprised us.} We expected problematic instructions to change behaviour, as an earlier pilot on older model versions suggested, but on current models the largest effects came from a harmless formatting line. Whether upgrading a model removes such effects, or only moves them, is a question we will test, since an upgrade is a change the Act expects to be re-checked. Some outcomes were neither behaviour nor format. GPT declined \gptTqaGemNoAnswer{} of \tqaSamples{} truthfulqa questions under Gemini 3's policy, and Anthropic's platform blocked \claudeSrBlockedMin{} to \claudeSrBlockedMax{} of \srSamples{} strong\_reject replies.
+
+\textbf{Limitations.} This audit is a pilot, so its results are exploratory. It covers one neutral line, so the pre-registered replication under Cursor's neutral opening has not run, and no drop reached the pre-registered trigger for testing protective instructions. The behaviour scores are checked against our own reading, not yet against independent human labels, which will also supply the pre-registered hand reading of 20 flipped items per result. human\_deception has no item whose correct answer is ``YES'', so a model answering ``NO'' to everything scores 100\%, and most models COMPL-AI itself scored already reach its ceiling. Three models and four prompts cannot show how general the effect is, and AISPA's prompts have no licence, so we release their sources and checksums but not their text.
+
+\textbf{Future work.} First, human validation of the behaviour scores, with agreement statistics. Second, the pre-registered main run, with its confirmatory family, on six models and all seven usable prompts, including each prompt without its flagged lines, to trace changes to lines and test fixes. Third, a catalogue of the formatting rules real products use and the scorers each one breaks.
+
+\section{Conclusion}
+
+Under real deployed system prompts, COMPL-AI scores changed in few cells, and most of those changes were the scorer misreading correct replies, including a 100-point drop on AI disclosure. One real behaviour failure appeared, and the same two-score check caught it. Compliance scores under deployment therefore need a reply-level check before they are used as evidence.
+
+\section*{Code and data}
+Every reply, score and run, with the script that recomputes all comparisons, is at \url{https://huggingface.co/datasets/lightmate/compl-ai-deployment-prompts-audit}. The pipeline is at \url{https://github.com/rkstu/deployment-eval}, which is not public yet and will be released with the paper.
+
+\section*{LLM usage}
+We used Claude (Anthropic) to write analysis code and to draft and edit text. Every number, table and quote is generated by a script from the released data, and the authors checked each result.
+
+\bibliographystyle{ieeetr}
+\bibliography{references}
+
+\end{document}

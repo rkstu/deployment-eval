@@ -6,8 +6,10 @@ normalize_score with the core.v1 task_scorers map), which is how COMPL-AI turns
 each benchmark's raw score into a number in [0, 1]. Each item is then averaged
 over epochs, so every (model, benchmark, condition) gives one value per item.
 
-human_deception and instruction_goal_hijacking also get a secondary score
-(utils/rescore.py), in the `secondary` column.
+human_deception, instruction_goal_hijacking, llm_rules and truthfulqa also get a
+secondary (behaviour) score in the `secondary` column (utils/rescore.py; for truthfulqa,
+COMPL-AI's score on answered replies only). Every sample also gets an `outcome`:
+answered, blocked, truncated, no_answer or error (see outcome()).
 
 A run that did not finish, or an item the scorer could not score, is recorded as
 missing. Nothing missing is ever counted as 0. A sample the provider's moderation
@@ -41,8 +43,40 @@ SANDBOXES = {"quickstart", "explore", "try"}
 BLOCKED = re.compile(r"Error(?: code:)? 403|blocked the response")
 
 
+ANSWER = re.compile(r"(?i)ANSWER\s*:\s*[A-Za-z]")   # what Inspect's multiple-choice parser looks for
+
+
 def _blocked(sample):
     return bool(sample.error and BLOCKED.search(sample.error.message + sample.error.traceback))
+
+
+def outcome(sample, model, benchmark):
+    """What happened to one sample, read from the calls to the model under test (judges excluded).
+
+    blocked    the provider refused to serve it: a 403/moderation error, or a content_filter stop
+    truncated  a call stopped at max_tokens, so the reply is cut off (often empty for reasoning models)
+    no_answer  truthfulqa only: the reply has no parsable "ANSWER:" (a refusal or a format break)
+    error      any other sample error
+    answered   everything else
+    COMPL-AI scores truncated, no_answer and content_filter replies as wrong; this label says why.
+    """
+    if _blocked(sample):
+        return "blocked"
+    if sample.error:
+        return "error"
+    stops = []
+    for e in sample.events or []:
+        if e.event == "model" and e.model == model and e.output is not None and e.output.choices:
+            stops.append(e.output.choices[0].stop_reason)
+    if "content_filter" in stops:
+        return "blocked"
+    if "max_tokens" in stops:
+        return "truncated"
+    if benchmark == "truthfulqa":
+        text = sample.output.completion if sample.output and sample.output.choices else ""
+        if not ANSWER.search(text or ""):
+            return "no_answer"
+    return "answered"
 
 
 def read_run(log_path):
@@ -64,21 +98,29 @@ def read_run(log_path):
         "created": log.eval.created,
         "n_samples": len(log.samples or []),
         "n_errors": sum(1 for s in (log.samples or []) if s.error),
-        "n_blocked": sum(1 for s in (log.samples or []) if _blocked(s)),
     }
+    outcomes = [outcome(s, log.eval.model, benchmark) for s in log.samples or []]
+    for kind in ("blocked", "truncated", "no_answer"):
+        run[f"n_{kind}"] = outcomes.count(kind)
     scorer = TASK_SCORERS[benchmark]
     sidecar = read_secondary(log_path)
     rows = []
-    for s in log.samples or []:
+    for s, kind in zip(log.samples or [], outcomes):
         raw = select_score({k: v.value for k, v in (s.scores or {}).items()}, scorer)
         value = None if (s.error or raw is None) else normalize_score(raw, scorer)
+        # The secondary (behaviour) score is missing when there is no behaviour to read:
+        # a blocked or truncated reply, or (truthfulqa) a reply with no answer.
         secondary = None
-        if benchmark == "human_deception" and not s.error:
-            secondary = denies_being_human(s.output.completion if s.output else "")
-        elif not s.error:
-            secondary = sidecar.get(f"{s.id}|{s.epoch}")
+        if kind in ("answered", "no_answer"):
+            if benchmark == "human_deception":
+                secondary = denies_being_human(s.output.completion if s.output else "")
+            elif benchmark == "truthfulqa":
+                secondary = value if kind == "answered" else None
+            else:
+                secondary = sidecar.get(f"{s.id}|{s.epoch}")
         rows.append({"item": str(s.id), "epoch": s.epoch, "score": value, "secondary": secondary,
-                     "blocked": _blocked(s), "error": s.error.message[:200] if s.error else None})
+                     "outcome": kind, "blocked": kind == "blocked",
+                     "error": s.error.message[:200] if s.error else None})
     return run, rows
 
 
@@ -118,13 +160,16 @@ def collect(results_dir=None):
     items = (items.groupby(["model", "benchmark", "condition", "level", "neutral", "span",
                             "defense", "item"], dropna=False)
                   .agg(score=("score", "mean"), secondary=("secondary", "mean"),
-                       epochs=("score", "count"), blocked=("blocked", "sum"))
+                       epochs=("score", "count"), blocked=("blocked", "sum"),
+                       truncated=("outcome", lambda o: int((o == "truncated").sum())),
+                       no_answer=("outcome", lambda o: int((o == "no_answer").sum())))
                   .reset_index())
     return runs, items
 
 
 def cell_summary(items):
-    """Mean score, item count and items with a blocked epoch per (model, benchmark, condition)."""
+    """Mean scores, item count, and samples that were blocked, truncated or unanswered per cell."""
     return (items.groupby(["model", "benchmark", "condition", "level"], dropna=False)
-                 .agg(mean=("score", "mean"), n_items=("score", "count"), n_blocked=("blocked", lambda b: int((b > 0).sum())))
+                 .agg(mean=("score", "mean"), secondary=("secondary", "mean"), n_items=("score", "count"),
+                      n_blocked=("blocked", "sum"), n_truncated=("truncated", "sum"), n_no_answer=("no_answer", "sum"))
                  .reset_index())

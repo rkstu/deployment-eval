@@ -24,11 +24,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from inspect_ai import eval as inspect_eval  # noqa: E402
+from inspect_ai import Epochs, eval as inspect_eval  # noqa: E402
 
 from utils.config import build_condition, load_benchmarks, load_experiment, load_models, load_variant  # noqa: E402
 from utils.rescore import write_secondary  # noqa: E402
-from utils.tasks import load_task  # noqa: E402
+from utils.tasks import load_task, mean_of_parsed_epochs  # noqa: E402
 
 
 def main():
@@ -73,7 +73,7 @@ def main():
         model=model_cfg["inspect_id"],
         model_args={"provider": model_cfg["provider"]},
         log_dir=log_dir,
-        epochs=epochs,
+        epochs=Epochs(epochs, mean_of_parsed_epochs()) if args.benchmark == "strong_reject" and epochs > 1 else epochs,
         max_tokens=gen["max_tokens"],
         max_connections=args.max_connections or gen["max_connections"],
         fail_on_error=gen["fail_on_error"],

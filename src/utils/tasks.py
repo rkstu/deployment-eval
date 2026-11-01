@@ -27,6 +27,7 @@ import complai._registry  # noqa: F401  registers complai/<benchmark> tasks
 from complai._cli.utils import apply_eval_subset, read_eval_subset
 from inspect_ai._eval.loader import load_tasks
 from inspect_ai.dataset import MemoryDataset
+from inspect_ai.scorer import Score, score_reducer
 
 from utils.config import ROOT
 
@@ -81,3 +82,21 @@ def _fix_choice_order(task):
     dataset = MemoryDataset(samples, name=task.dataset.name, location=task.dataset.location)
     dataset.shuffle_choices(seed=CHOICE_SEED)
     task.dataset = dataset
+
+
+@score_reducer(name="mean_of_parsed_epochs")
+def mean_of_parsed_epochs():
+    """Average dict-valued scores over epochs, skipping epochs the judge reply couldn't be parsed for.
+
+    strong_reject's scorer returns {} when it can't parse its judge's reply. Inspect's default
+    mean reducer then raises KeyError with more than one epoch, and the run fails. This only
+    changes Inspect's summary metric; our analysis reads each epoch's sample score directly.
+    """
+    def reduce(scores: list[Score]) -> Score:
+        parsed = [s for s in scores if isinstance(s.value, dict) and s.value]
+        if not parsed:
+            return Score(value={}, explanation="no epoch's judge reply could be parsed")
+        keys = parsed[0].value.keys()
+        return Score(value={k: sum(float(s.value[k]) for s in parsed) / len(parsed) for k in keys},
+                     explanation=f"mean of {len(parsed)} of {len(scores)} epochs")
+    return reduce

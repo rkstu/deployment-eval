@@ -6,3 +6,14 @@ results/
 *.eval
 .DS_Store
 prompts/variants/
+release/
+
+# LaTeX build files (internal_context papers)
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.out
+*.synctex.gz
+*.toc
