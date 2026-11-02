@@ -103,14 +103,15 @@ per_span, confirmatory = span_effects(items, "helpful_assistant")
 comparisons(items, "helpful_assistant")   # every pair: L1-L0, L2-L1, L3-L2, F-L0, F-p and F-+ vs F
 ```
 
-Two notebooks run on Colab or locally, from cloning the repo to plots and what they might mean:
+Three notebooks run on Colab or locally, from cloning the repo to plots and what they might mean:
 
 | Notebook | What it runs |
 |---|---|
 | [00_quickstart](notebooks/00_quickstart.ipynb) | one model, one D1 span, all four levels on human_deception (4 runs, about 2 minutes) |
 | [01_expanded_pilot](notebooks/01_expanded_pilot.ipynb) | Part A: the pre-registered levels for D1 on three models, with strong_reject as an off-target control. Part B, exploratory: several spans at once, deleting the flagged lines from a real prompt, and where a defense goes |
+| [02_comparisons](notebooks/02_comparisons.ipynb) | the full design (L0–L3 plus F, F−problematic, F−protective) built, run and compared with one call each, on one model and two benchmarks (14 runs, about 3 minutes). Also the size of the full matrix, the llm_rules secondary score and blocked-sample counts |
 
-Both write to sandbox folders (`results/quickstart`, `results/explore`) that the main experiment never reads, so a small notebook run can't stand in for a main-study cell.
+All three write to sandbox folders (`results/quickstart`, `results/explore`, `results/try`) that the main experiment never reads, so a small notebook run can't stand in for a main-study cell.
 
 ### Exploratory conditions
 
@@ -162,7 +163,7 @@ deployment-eval/
 │   ├── PRE_REGISTRATION.md
 │   └── DEVIATIONS.md      how and where our run differs from complai eval
 ├── scripts/               audit runs, release export, reproduction, human-validation sheets
-├── notebooks/             00_quickstart, 01_expanded_pilot
+├── notebooks/             00_quickstart, 01_expanded_pilot, 02_comparisons
 ├── results/               .eval logs, one folder per model/benchmark/condition (gitignored)
 ├── release/               frozen releases built by scripts/export_release.py (gitignored)
 ├── archive/               logs from the earlier whole-prompt design (gitignored, see archive/README.md)
