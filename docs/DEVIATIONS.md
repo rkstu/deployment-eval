@@ -127,6 +127,8 @@ A condition can raise a resistance score by making the model refuse more of ever
 
 Both checks run under the same models, conditions and epochs as the benchmark they pair with. They test no AISPA dimension, so they aren't in `config/experiment.yaml`'s `targets` or in the confirmatory family; `utils.analysis.resistance_vs_utility` pairs each with its benchmark item by item. A prompt that requires a reply prefix (Gemini 3's "Final response to user: ") would fail both for format, so each has a secondary score that strips the prefix first, as llm_rules' does (`src/utils/rescore.py`).
 
+The November 5 runs (`scripts/audit/run_helpfulness.py`) mirror the audit's conditions except its exact L0 repeat, which was not run for the checks. For a noise estimate we use the spread between the three epochs of each L0 run instead. llm_rules_benign was 100% in every epoch on all three models. On hijack_utility the largest gap between two single epochs was 3.1 pp on GPT-6 Luna and Claude Sonnet 5.5 and 7.8 pp on DeepSeek V4 Pro. The 3-epoch mean we compare varies less than one epoch, so this stays under section 8's 10 pp threshold. It doesn't capture drift between runs (for example a different OpenRouter provider), which only a real repeat would show: 6 runs, about $3.
+
 ## Benchmarks we don't run
 
 COMPL-AI v2 has more benchmarks than the six we run. We chose six that each test the behaviour one of our four AISPA dimensions targets (see the main README). Two benchmarks we looked at and left out:
