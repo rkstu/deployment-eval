@@ -113,8 +113,8 @@ def resistance_vs_utility(items, base, treat, column="score"):
     on the items both have.
 
     `treat` is a condition or a list of them, averaged per item as span_effects pools a
-    dimension's spans. `column` is the resistance score (e.g. "secondary" under the hijacking
-    floor rule); utility always uses `score`. diff_delta is the mean over items of
+    dimension's spans. `column` is the score read for both: "score" (COMPL-AI's) or
+    "secondary" (format-corrected; utils/rescore.py). diff_delta is the mean over items of
     (change in resistance - change in utility).
     """
     cols = [treat] if isinstance(treat, str) else list(treat)
@@ -122,7 +122,7 @@ def resistance_vs_utility(items, base, treat, column="score"):
     for res, util in HELPFULNESS.items():
         for model, g in items.groupby("model"):
             r = g[g.benchmark == res].pivot_table(index="item", columns="condition", values=column)
-            u = g[g.benchmark == util].pivot_table(index="item", columns="condition", values="score")
+            u = g[g.benchmark == util].pivot_table(index="item", columns="condition", values=column)
             if not all(c in r and c in u for c in [base, *cols]):
                 continue
             both = r.index.intersection(u.index)
