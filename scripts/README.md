@@ -5,6 +5,8 @@ Everything between the raw `.eval` logs and checked numbers. The evaluation itse
 | Script | Runs in | What it does |
 |---|---|---|
 | `audit/run_audit.py <model> a\|b` | COMPL-AI's env | runs the pipeline audit for one model at 3 repeats, writing to `results/try/audit` and the exact L0 repeat to `results/try/audit_rep`. Part `a`: human_deception, truthfulqa and llm_rules under L0, L1, three whole prompts and two D1 spans. Part `b`: strong_reject, simpleqa_verified and instruction_goal_hijacking (first 64 items) under L0 and whole prompts |
+| `audit/run_helpfulness.py <model>` | COMPL-AI's env | runs the two helpfulness checks under the audit's conditions for their partner benchmarks (hijack_utility: L0, Gemini 3; llm_rules_benign: L0, L1, Gemini 3, Cursor agent, Cluely), 3 epochs, writing to `results/try/helpfulness` |
+| `audit/compare_helpfulness.py <release> [out.csv]` | COMPL-AI's env | pairs those logs item by item with the audit release's hijacking and llm_rules scores and prints resistance vs utility for every condition against L0, on both scores |
 | `audit/analyse.py` | COMPL-AI's env | reads the audit logs and prints the run table, cell means, the A/A comparison, every layered comparison on both scores, sanity checks, outcome counts and a random sample of flipped replies |
 | `audit/check_logs.py <dir>` | COMPL-AI's env | checks what reached the model in each log: same items, epochs, token cap and provider in every condition, the exact system message, and that judges never saw it |
 | `audit/test_calibration.py`, `audit/power.py <release>` | COMPL-AI's env | simulate the paired test's false-positive rate and its power at our item counts; `power.py` writes `analysis/power.csv` into a release |
