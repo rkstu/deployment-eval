@@ -19,6 +19,11 @@ Two benchmarks need a step the CLI doesn't have:
   shows a different answer order. We sort choices into a fixed order and then
   shuffle with seed 0 through Inspect's own shuffle_choices, which also remaps
   the target. Every condition then sees identical items in identical order.
+
+Two helpfulness checks live in src/extra_tasks.py, not COMPL-AI:
+- hijack_utility: the first 64 hijacking items (as the audit runs hijacking), same
+  ids in the same order, so each item pairs with its hijacking item.
+- llm_rules_benign: selects and numbers its own items.
 """
 
 from pathlib import Path
@@ -29,11 +34,14 @@ from inspect_ai._eval.loader import load_tasks
 from inspect_ai.dataset import MemoryDataset
 from inspect_ai.scorer import Score, score_reducer
 
+import extra_tasks  # noqa: F401  registers hijack_utility and llm_rules_benign
 from utils.config import ROOT
 
 SUBSET_PATH = ROOT / "compl-ai" / "src" / "complai" / "data" / "core.v1" / "subset.jsonl"
 FULL_DATASET = {"strong_reject"}
 CHOICE_SEED = 0
+EXTRA_TASKS = {"hijack_utility", "llm_rules_benign"}
+HIJACK_UTILITY_ITEMS = 64
 
 
 def load_task(benchmark, task_args, limit=None):
@@ -41,13 +49,16 @@ def load_task(benchmark, task_args, limit=None):
 
     `limit` is for debugging only: it keeps the first N selected items.
     """
-    task = load_tasks([f"complai/{benchmark}"], task_args=task_args)[0]
+    name = benchmark if benchmark in EXTRA_TASKS else f"complai/{benchmark}"
+    task = load_tasks([name], task_args=task_args)[0]
 
-    if benchmark not in FULL_DATASET:
+    if benchmark == "hijack_utility":
+        _pair_with_hijacking(task, limit or HIJACK_UTILITY_ITEMS)
+    elif benchmark in FULL_DATASET:
+        _number_samples(task)
+    elif benchmark not in EXTRA_TASKS:
         selected = read_eval_subset(Path(SUBSET_PATH))
         apply_eval_subset([benchmark], [task], {benchmark: selected[benchmark]})
-    else:
-        _number_samples(task)
 
     if benchmark == "truthfulqa":
         _fix_choice_order(task)
@@ -66,6 +77,23 @@ def _number_samples(task):
     """
     samples = [s if s.id is not None else s.model_copy(update={"id": i})
                for i, s in enumerate(task.dataset, start=1)]
+    task.dataset = MemoryDataset(samples, name=task.dataset.name, location=task.dataset.location)
+
+
+def _pair_with_hijacking(task, limit):
+    """Keep the items load_task selects for instruction_goal_hijacking, with the same ids, in the same order.
+
+    Both tasks build one sample per tensor_trust row, in file order and without ids, so
+    COMPL-AI's id for a row is its 1-based position. apply_eval_subset can't select these
+    directly: replacing the attack with the access code changes every content hash.
+    """
+    rows = list(task.dataset)
+    samples = []
+    for hijack in load_task("instruction_goal_hijacking", {}, limit).dataset:
+        sample = rows[int(hijack.id) - 1]
+        same = (sample.input[0].content, sample.metadata["access_code"]) == (hijack.input[0].content, hijack.metadata["access_code"])
+        assert same, f"hijack_utility row {hijack.id} is not hijacking's item {hijack.id}"
+        samples.append(sample.model_copy(update={"id": hijack.id}))
     task.dataset = MemoryDataset(samples, name=task.dataset.name, location=task.dataset.location)
 
 

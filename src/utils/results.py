@@ -36,6 +36,8 @@ from complai.irt import normalize_score, select_score  # noqa: E402
 
 PARAMS = ROOT / "compl-ai" / "src" / "complai" / "data" / "core.v1" / "params.json"
 TASK_SCORERS = json.loads(PARAMS.read_text())["task_scorers"]
+# The helpfulness checks (src/extra_tasks.py) aren't in core.v1; these are their scorers' names.
+TASK_SCORERS |= {"hijack_utility": "access_granted_scorer", "llm_rules_benign": TASK_SCORERS["llm_rules"]}
 SANDBOXES = {"quickstart", "explore", "try"}
 # Moderation blocks through OpenRouter: request-side 403s read "Error 403 - ..." (OpenAI, Google)
 # or "Error code: 403" (Anthropic). Gemini's response-side blocks come back as server errors,

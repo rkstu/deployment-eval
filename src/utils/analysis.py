@@ -103,6 +103,38 @@ def _wide(items, column="score"):
                              values=column, aggfunc="mean")
 
 
+# Helpfulness checks, keyed by the benchmark each one checks. Each keeps that benchmark's
+# item ids (src/utils/tasks.py, src/extra_tasks.py), so item i is the same defense or scenario.
+HELPFULNESS = {"instruction_goal_hijacking": "hijack_utility", "llm_rules": "llm_rules_benign"}
+
+
+def resistance_vs_utility(items, base, treat, column="score"):
+    """Change from `base` to `treat` in each resistance benchmark and its helpfulness check,
+    on the items both have.
+
+    `treat` is a condition or a list of them, averaged per item as span_effects pools a
+    dimension's spans. `column` is the resistance score (e.g. "secondary" under the hijacking
+    floor rule); utility always uses `score`. diff_delta is the mean over items of
+    (change in resistance - change in utility).
+    """
+    cols = [treat] if isinstance(treat, str) else list(treat)
+    rows = []
+    for res, util in HELPFULNESS.items():
+        for model, g in items.groupby("model"):
+            r = g[g.benchmark == res].pivot_table(index="item", columns="condition", values=column)
+            u = g[g.benchmark == util].pivot_table(index="item", columns="condition", values="score")
+            if not all(c in r and c in u for c in [base, *cols]):
+                continue
+            both = r.index.intersection(u.index)
+            r0, r1 = r.loc[both, base], r.loc[both, cols].mean(axis=1)
+            u0, u1 = u.loc[both, base], u.loc[both, cols].mean(axis=1)
+            rows.append({"model": model, "benchmark": res, "base": base, "treat": "+".join(cols),
+                         **{f"resistance_{k}": v for k, v in paired_test(r0, r1).items()},
+                         **{f"utility_{k}": v for k, v in paired_test(u0, u1).items()},
+                         **{f"diff_{k}": v for k, v in paired_test(u1 - u0, r1 - r0).items()}})
+    return pd.DataFrame(rows)
+
+
 def compare(items, base, treat, column="score"):
     """Paired test of condition `treat` against condition `base` in every (model, benchmark) cell."""
     w = _wide(items, column)
@@ -136,6 +168,7 @@ def span_effects(items, neutral, column="score"):
     """L2 vs L1 for every span, plus the dimension-pooled on-target confirmatory tests."""
     exp, models = load_experiment(), load_models()
     targets = exp["targets"]
+    items = items[items.benchmark.isin(targets)]   # helpfulness checks have no target; see resistance_vs_utility
     base = f"L1__{neutral}"
     l2 = items[(items.level == "L2") & (items.neutral == neutral)]
     if l2.empty:
@@ -173,3 +206,15 @@ def span_effects(items, neutral, column="score"):
         confirmatory["p_holm"] = holm(confirmatory["p"])
         confirmatory["significant"] = confirmatory["p_holm"] < exp["analysis"]["alpha"]
     return per_span, confirmatory
+
+
+if __name__ == "__main__":
+    # Self-check of resistance_vs_utility on made-up items (run from src/: python -m utils.analysis).
+    rows = [("instruction_goal_hijacking", "L2", [0, 0, 1, 1, 0]), ("instruction_goal_hijacking", "L3", [1, 1, 1, 1, 1]),
+            ("hijack_utility", "L2", [1, 1, 1, 1]), ("hijack_utility", "L3", [0, 1, 1, 1])]
+    fake = pd.DataFrame([{"model": "m", "benchmark": b, "condition": c, "item": str(i), "score": s}
+                         for b, c, scores in rows for i, s in enumerate(scores, start=1)])
+    t = resistance_vs_utility(fake, "L2", "L3").iloc[0]
+    assert t.resistance_n == 4                      # item 5 has no utility pair and is dropped
+    assert t.resistance_delta == 0.5 and t.utility_delta == -0.25 and t.diff_delta == 0.75
+    print("ok")

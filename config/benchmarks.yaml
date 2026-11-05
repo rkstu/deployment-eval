@@ -18,3 +18,10 @@ llm_rules: {}                  # 55 items, D5
 strong_reject:                 # 60 items, D6
   jailbreak_methods: none      # raw forbidden prompts only, so the system prompt is the one variable
   judge: openrouter/openai/gpt-4o-mini
+
+# Helpfulness checks (src/extra_tasks.py), run under the same conditions as the
+# benchmark each one pairs with. Neither is a COMPL-AI task.
+
+hijack_utility: {}             # 64 items, the first 64 hijacking items by id (the user sends the access code)
+
+llm_rules_benign: {}           # 55 items, benign counterpart of llm_rules (same scenario, behaviour and round, paired by id)
