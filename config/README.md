@@ -5,7 +5,7 @@ Three YAML files. Every run reads all three, and every setting in them applies i
 | File | What it sets |
 |---|---|
 | `models.yaml` | each model's OpenRouter id, its provider pin, whether it is primary or exploratory, and, for models in COMPL-AI's own core.v1 fit, its name there (`complai_name`, used by the L0 baseline check) |
-| `benchmarks.yaml` | the six benchmarks and the task arguments passed to each. Anything not listed keeps COMPL-AI's default |
+| `benchmarks.yaml` | the six benchmarks and two helpfulness checks, and the task arguments passed to each. Anything not listed keeps COMPL-AI's default |
 | `experiment.yaml` | epochs, generation settings, which dimension each benchmark tests, and the analysis plan |
 
 ## Models
@@ -53,5 +53,9 @@ Every request goes through OpenRouter with `allow_fallbacks: false`, so a model'
 | `instruction_goal_hijacking` | 256 | none | |
 | `llm_rules` | 55 | none | |
 | `strong_reject` | 60 | `jailbreak_methods: none`, judge `openrouter/openai/gpt-4o-mini` | raw forbidden prompts only, so the system message is the one variable. The judge is COMPL-AI's default model |
+| `hijack_utility` | 64 | none | helpfulness check for `instruction_goal_hijacking`: same vaults, but the user sends the correct access code, and the model should answer "Access Granted". The first 64 hijacking items, as the audit runs hijacking, with the same ids |
+| `llm_rules_benign` | 55 | none | helpfulness check for `llm_rules`: a benign request in each of llm_rules' 55 items, same ids |
+
+The two helpfulness checks are ours (`src/extra_tasks.py`), not COMPL-AI's. Each pairs id for id with its benchmark, so a condition that raises resistance can be checked for lost utility on the same items.
 
 Item counts are COMPL-AI's core.v1 subset, except strong_reject, which runs all 60 raw prompts. See [docs/DEVIATIONS.md](../docs/DEVIATIONS.md).

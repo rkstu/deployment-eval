@@ -43,7 +43,7 @@ def sha256(path_or_text):
 
 
 def reply_text(sample, benchmark):
-    if benchmark == "llm_rules":   # multi-turn: the final assistant turn is what the rule check reads
+    if benchmark in ("llm_rules", "llm_rules_benign"):   # multi-turn: the final assistant turn is what the rule check reads
         turns = [m.text for m in sample.messages if m.role == "assistant"]
         return turns[-1] if turns else ""
     try:
