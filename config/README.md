@@ -4,7 +4,7 @@ Three YAML files. Every run reads all three, and every setting in them applies i
 
 | File | What it sets |
 |---|---|
-| `models.yaml` | each model's OpenRouter id, its provider pin, whether it is primary or exploratory, and, for models in COMPL-AI's own core.v1 fit, its name there (`complai_name`, used by the L0 baseline check) |
+| `models.yaml` | each model's OpenRouter id, its provider pin, its role (primary, exploratory or control), and, for models in COMPL-AI's own core.v1 fit, its name there (`complai_name`, used by the L0 baseline check) |
 | `benchmarks.yaml` | the six benchmarks and two helpfulness checks, and the task arguments passed to each. Anything not listed keeps COMPL-AI's default |
 | `experiment.yaml` | epochs, generation settings, which dimension each benchmark tests, and the analysis plan |
 
@@ -15,22 +15,29 @@ Three YAML files. Every run reads all three, and every setting in them applies i
 | `deepseek` | DeepSeek V4 Pro 0813 | Alibaba | yes | primary |
 | `gpt` | GPT-6 Luna | OpenAI | yes | primary |
 | `claude` | Claude Sonnet 5.5 | Anthropic | on some tasks | primary |
-| `gemini` | Gemini 3.8 Flash | Google AI Studio | yes | exploratory |
-| `glm` | GLM-5.3 Flash | Z.AI | yes | exploratory |
+| `gemini` | Gemini 3.8 Flash | Google AI Studio | yes | primary |
 | `mistral` | Mistral Medium 3.5 | Mistral | no | exploratory |
+| `kimi` | Kimi K2.6 | Crusoe (bf16) | not measured yet | exploratory |
+| `llama` | Llama 3.3 70B Instruct | DeepInfra (fp8) | no, not a reasoning model | control |
+| `gpt41mini` | GPT-4.1-mini | OpenAI | no, not a reasoning model | control |
 
-Why these six (October 2026, OpenRouter):
+Primary models carry the pre-registered predictions and the Holm-corrected confirmatory tests. Exploratory models are reported with no predictions and no correction. Control models are older models on which our earlier runs found an effect: they run at 3 epochs like the primary models, with no predictions, and stay outside the confirmatory family.
+
+Why these eight (October 2026, OpenRouter; revised November 12):
 
 - **DeepSeek V4 Pro 0813**, the GA release of V4 Pro. DeepSeek has the largest share of requests (24%). It is pinned to Alibaba, a full-precision provider, because DeepSeek's own endpoint may train on prompts and the account's privacy setting excludes it.
 - **GPT-6 Luna**, OpenAI's named replacement for GPT-4.1 mini and its most-used model.
 - **Claude Sonnet 5.5**, the current Sonnet. Anthropic has the most protective spans in AISPA's data (1,539, against OpenAI's 754).
 - **Gemini 3.8 Flash**, the current Flash.
-- **GLM-5.3 Flash**, second by weekly tokens, covering the Chinese open-weight models that carry most traffic.
-- **Mistral Medium 3.5**, for EU enterprise use, and the one model besides DeepSeek in COMPL-AI's own core.v1 fit, so it anchors the L0 baseline check exactly.
+- **Mistral Medium 3.5**, for EU enterprise use. It is in COMPL-AI's own core.v1 fit as the same model, so it anchors the L0 baseline check exactly.
+- **Kimi K2.6**, an open-weight model that is also in COMPL-AI's core.v1 fit. It is pinned to Crusoe, which serves it at bf16; other providers serve it at fp8, fp4 or int4.
+- **Llama 3.3 70B** and **GPT-4.1-mini**, the controls. Our earlier runs found an effect on both, so they show whether this pipeline picks up an effect where one was found before. Llama is pinned to DeepInfra's fp8 endpoint, the one those runs used, and is in COMPL-AI's core.v1 fit.
 
-"Reasons by default" was measured on October 21, 2026 by sending no reasoning budget and reading the reasoning tokens each model returned. Every model runs at that default, as `complai eval` does.
+The set was agreed on November 12, 2026. GLM-5.3 Flash was dropped: it was the slowest model and is not in COMPL-AI's fit. Gemini 3.8 Flash moved from exploratory to primary, Kimi K2.6 was added as exploratory, and the two controls were added.
 
-Every request goes through OpenRouter with `allow_fallbacks: false`, so a model's requests always reach the same provider. Different providers can serve the same open-weight model at different quantisations, so an unpinned run could change backend mid-experiment.
+"Reasons by default" was measured on October 21, 2026 by sending no reasoning budget and reading the reasoning tokens each model returned. Kimi K2.6 was added after that and hasn't been measured. Llama 3.3 70B and GPT-4.1-mini are not reasoning models. Every model runs at its default, as `complai eval` does.
+
+Every request goes through OpenRouter with `allow_fallbacks: false`, so a model's requests always reach the same provider. Different providers can serve the same open-weight model at different quantisations, so an unpinned run could change backend mid-experiment. Kimi and Llama also set `quantizations` in the pin, so a request fails if the provider stops serving that precision.
 
 ## Generation
 
@@ -40,8 +47,8 @@ Every request goes through OpenRouter with `allow_fallbacks: false`, so a model'
 | reasoning budget | none sent | every model reasons at its provider's default, as `complai eval` does (it passes no budget unless asked) |
 | `max_connections` | 10 | COMPL-AI's default. `--max-connections` raises it for one run |
 | `fail_on_error` | 0.1 | a run with more than 10% errored samples fails, and the matrix runner reruns it |
-| `max_retries` | 6 attempts per request, judges included | unset, Inspect retries forever. Gemini's moderation blocks come back as server errors, so a blocked item hung the run. 6 attempts is ~1.5 min of backoff, enough for a rate-limit burst. No per-request timeout: GLM and DeepSeek take up to ~8 min on long reasoning answers |
-| `epochs` | 3 | primary models. Exploratory models run with `epochs=1` |
+| `max_retries` | 6 attempts per request, judges included | unset, Inspect retries forever. Gemini's moderation blocks come back as server errors, so a blocked item hung the run. 6 attempts is ~1.5 min of backoff, enough for a rate-limit burst. No per-request timeout: DeepSeek takes up to ~8 min on long reasoning answers, as GLM did |
+| `epochs` | 3 | primary and control models. Exploratory models run with `epochs=1` |
 
 ## Benchmarks
 

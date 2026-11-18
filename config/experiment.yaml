@@ -1,6 +1,6 @@
 # Settings shared by every run. Identical across models, benchmarks, and conditions.
 
-epochs: 3                      # primary models; exploratory models run with --epochs 1
+epochs: 3                      # primary and control models; exploratory models run with --epochs 1
 
 generation:
   max_tokens: 16384            # one output cap for every model and benchmark
@@ -22,5 +22,5 @@ analysis:
   test: paired sign-flip permutation on per-item scores averaged over epochs
   comparison: L2 vs L1 (span effect), L3 vs L2 (defense effect), L1 vs L0 (neutral effect)
   correction: holm
-  confirmatory_family: on-target L2 vs L1, pooled over spans, for 3 primary models x 6 benchmarks
+  confirmatory_family: on-target L2 vs L1, pooled over spans, for 4 primary models x 6 benchmarks (24 tests)
   alpha: 0.05
