@@ -78,7 +78,7 @@ def main():
         max_connections=args.max_connections or gen["max_connections"],
         fail_on_error=gen["fail_on_error"],
         max_retries=gen["max_retries"],
-        metadata={"condition": condition, "model_key": args.model, "benchmark": args.benchmark},
+        metadata={"condition": condition, "model_key": args.model, "benchmark": args.benchmark, "limit": args.limit},
     )
     if condition["text"]:
         eval_kwargs["system_message"] = condition["text"]
