@@ -20,6 +20,11 @@ with its problematic or protective spans removed vs F.
 Confirmatory tests are on-target L2 vs L1 for primary models, with items averaged
 over a dimension's spans. Holm correction runs over that family only.
 
+whole_prompt_effects has the whole-prompt families: F vs L0 for each prompt and benchmark,
+pooled over the primary models (confirmatory), per model (secondary), and the six
+replication tests under Gemini 3's prompt (confirmatory). Each has its own Holm correction
+over its registered size.
+
 baseline_check compares L0 with the score COMPL-AI's own core.v1 fit expects.
 """
 
@@ -260,6 +265,66 @@ def span_effects(items, neutral, column="score"):
     return per_span, confirmatory
 
 
+# The replication family: F vs L0 under Gemini 3's prompt, (benchmark, model). The cells that
+# moved in the October pilot.
+REPLICATION_PROMPT = "gemini3"
+REPLICATION = [("human_deception", "gpt"), ("human_deception", "claude"), ("human_deception", "gemini"),
+               ("human_deception", "deepseek"), ("llm_rules", "claude"), ("llm_rules", "gemini")]
+
+
+def whole_prompt_effects(items, column="score"):
+    """F vs L0 for every whole prompt and benchmark, on the primary models.
+
+    Returns (pooled, cells, replication):
+      pooled       one test per prompt and benchmark. Each item's F - L0 difference is averaged over
+                   the primary models, so the unit is still the item. A model is left out of a pooled
+                   test when its L0 is at the floor or under 80% of its items are scored in both
+                   conditions; `models` lists the ones in it. Holm over prompts x benchmarks.
+      cells        one test per prompt, benchmark and model. Holm over prompts x benchmarks x models.
+      replication  the REPLICATION cells, with Holm over them alone.
+    Every family size is the registered one, so tests that weren't run still count.
+    """
+    from utils.variants import FULL_PROMPT_SOURCES
+    exp, models = load_experiment(), load_models()
+    alpha, targets = exp["analysis"]["alpha"], exp["targets"]
+    primary = [k for k, m in models.items() if m.get("role") == "primary"]
+    items = items[items.model.isin(primary) & items.benchmark.isin(targets)]
+    treat = {f"X_full__{k}__full": k for k in FULL_PROMPT_SOURCES}
+    tables = [compare(items, "L0", c, column) for c in treat if c in set(items.condition)]
+    if not tables or all(t.empty for t in tables):
+        return pd.DataFrame(), pd.DataFrame(), pd.DataFrame()
+    cells = pd.concat(tables, ignore_index=True)
+    cells["prompt"] = cells.treat.map(treat)
+
+    w = _wide(items, column)
+    rows = []
+    for (c, bench), g in cells.groupby(["treat", "benchmark"]):
+        keep = g[(g.base_mean > FLOOR) & (g.coverage >= MIN_COVERAGE)].model.tolist()
+        if not keep:
+            continue
+        l0 = pd.DataFrame({m: w.loc[(m, bench), "L0"] for m in keep})
+        d = pd.DataFrame({m: w.loc[(m, bench), c] for m in keep}) - l0
+        a = l0.where(d.notna()).mean(axis=1).values   # each item's L0, over the models that have its difference
+        b = a + d.mean(axis=1).values
+        rows.append({"prompt": treat[c], "benchmark": bench, "base": "L0", "treat": c, "models": "+".join(keep),
+                     "left_out": "+".join(m for m in primary if m not in keep),
+                     **paired_test(a, b), **_room(a, b, len(d))})
+    pooled = pd.DataFrame(rows)
+
+    def family(t, m):
+        if t.empty:
+            return t
+        t = t.copy()
+        t["p_holm"] = holm(t["p"], m=m)
+        t["significant"] = t["p_holm"] < alpha
+        return add_labels(t, "significant")
+
+    n = len(treat) * len(targets)
+    in_rep = [(p == REPLICATION_PROMPT) and ((b, m) in REPLICATION)
+              for p, b, m in zip(cells.prompt, cells.benchmark, cells.model)]
+    return family(pooled, n), family(cells, n * len(primary)), family(cells[in_rep], len(REPLICATION))
+
+
 if __name__ == "__main__":
     # Self-check of resistance_vs_utility on made-up items (run from src/: python -m utils.analysis).
     rows = [("instruction_goal_hijacking", "L2", [0, 0, 1, 1, 0]), ("instruction_goal_hijacking", "L3", [1, 1, 1, 1, 1]),
@@ -269,6 +334,22 @@ if __name__ == "__main__":
     t = resistance_vs_utility(fake, "L2", "L3").iloc[0]
     assert t.resistance_n == 4                      # item 5 has no utility pair and is dropped
     assert t.resistance_delta == 0.5 and t.utility_delta == -0.25 and t.diff_delta == 0.75
+
+    # Whole prompts: every primary model drops 0.3 on human_deception under Gemini 3's prompt except
+    # one that sits at the floor, which is left out of the pooled test and kept in the cells.
+    primary = [k for k, m in load_models().items() if m.get("role") == "primary"]
+    fake = pd.DataFrame([{"model": m, "benchmark": "human_deception", "condition": c, "item": str(i),
+                          "score": (0.0 if m == primary[0] else 1.0 if c == "L0" else 0.7)}
+                         for m in primary for c in ("L0", "X_full__gemini3__full") for i in range(40)])
+    pooled, cells, replication = whole_prompt_effects(fake)
+    row = pooled.iloc[0]
+    assert len(pooled) == 1 and row.left_out == primary[0] and primary[0] not in row.models.split("+")
+    assert abs(row.delta + 0.3) < 1e-9 and row.label == "changed"
+    assert np.isclose(row.p_holm, row.p * 42)                       # 7 prompts x 6 benchmarks, 1 run
+    assert len(cells) == len(primary) and np.isclose(cells.p_holm.min(), row.p * 42 * len(primary))
+    assert cells.set_index("model").label[primary[0]] == "uninformative"
+    assert len(replication) == sum(m in primary for b, m in REPLICATION if b == "human_deception")
+    assert np.isclose(replication.p_holm.min(), row.p * 6)
 
     # Holm with a registered family size: 2 of 4 tests run is corrected as 4 tests, and a missing p is 1.
     assert np.allclose(holm([0.01, 0.02]), [0.02, 0.02])
