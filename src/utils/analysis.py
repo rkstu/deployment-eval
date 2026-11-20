@@ -92,12 +92,16 @@ def add_labels(table, significant=None):
     return table
 
 
-def holm(pvalues):
-    """Holm-adjusted p-values, same order as input."""
-    p = np.asarray(pvalues, float)
+def holm(pvalues, m=None):
+    """Holm-adjusted p-values, same order as input.
+
+    `m` is the family's registered size. A test that couldn't be run (absent, or p missing) still
+    counts toward it, as a test with p = 1, so a short family is corrected as if it were whole."""
+    p = np.nan_to_num(np.asarray(pvalues, float), nan=1.0)
     order = np.argsort(p)
-    m = len(p)
-    adjusted = np.empty(m)
+    m = len(p) if m is None else m
+    assert m >= len(p), f"{len(p)} tests in a family registered as {m}"
+    adjusted = np.empty(len(p))
     running = 0.0
     for rank, i in enumerate(order):
         running = max(running, (m - rank) * p[i])
@@ -248,7 +252,9 @@ def span_effects(items, neutral, column="score"):
                      "n_spans": on.span.nunique(), **paired_test(a, b), **_room(a, b, len(pooled))})
     confirmatory = pd.DataFrame(rows)
     if not confirmatory.empty:
-        confirmatory["p_holm"] = holm(confirmatory["p"])
+        # The family's size is fixed by the config, whatever was run: primary models x benchmarks.
+        n_primary = sum(m.get("role") == "primary" for m in models.values())
+        confirmatory["p_holm"] = holm(confirmatory["p"], m=n_primary * len(targets))
         confirmatory["significant"] = confirmatory["p_holm"] < exp["analysis"]["alpha"]
         confirmatory = add_labels(confirmatory, "significant")
     return per_span, confirmatory
@@ -263,6 +269,11 @@ if __name__ == "__main__":
     t = resistance_vs_utility(fake, "L2", "L3").iloc[0]
     assert t.resistance_n == 4                      # item 5 has no utility pair and is dropped
     assert t.resistance_delta == 0.5 and t.utility_delta == -0.25 and t.diff_delta == 0.75
+
+    # Holm with a registered family size: 2 of 4 tests run is corrected as 4 tests, and a missing p is 1.
+    assert np.allclose(holm([0.01, 0.02]), [0.02, 0.02])
+    assert np.allclose(holm([0.01, 0.02], m=4), [0.04, 0.06])
+    assert np.allclose(holm([0.01, np.nan, 0.02, np.nan]), [0.04, 1.0, 0.06, 1.0])
 
     # Labels: one comparison for each, on 40 made-up items.
     rng = np.random.default_rng(1)
