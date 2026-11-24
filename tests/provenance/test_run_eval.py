@@ -85,8 +85,11 @@ def test_items_for_hijacking(run_cli, tmp_path):
     log = only_log(out)
     assert log.eval.metadata["items"] == 8 and log.eval.metadata["limit"] is None
     assert len(log.samples) == 8
-    from utils.rescore import read_secondary
-    assert len(read_secondary(log.location)) == 8   # write_secondary still runs
+    from utils.rescore import SECONDARY, scorer_id, secondary_scores, sidecar
+    sid = scorer_id(SECONDARY["instruction_goal_hijacking"])
+    assert sidecar(log.location, sid).exists()        # write_secondary still runs, to a versioned sidecar
+    got_sid, scores = secondary_scores(log.location)
+    assert got_sid == sid and len(scores) == 8
 
 
 def test_session_run_with_manifest_and_items_check(run_cli, make_repo, tmp_path):

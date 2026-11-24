@@ -25,9 +25,7 @@ dirty tree, missing manifest, items differ from session 1), 3 stopped (SIGINT, o
 """
 
 import argparse
-import hashlib
 import json
-import re
 import signal
 import sys
 from pathlib import Path
@@ -43,20 +41,8 @@ from utils.config import build_condition, load_benchmarks, load_experiment, load
 from utils.rescore import write_secondary  # noqa: E402
 from utils.tasks import load_task, mean_of_parsed_epochs  # noqa: E402
 
-# ponytail: stand-ins until the conditions and data branches land (contract §1, §4); delete after the merge.
-try:
-    from utils.config import instance_id, text_sha  # noqa: E402
-except ImportError:
-    def text_sha(text):
-        return hashlib.sha256(text.encode("utf-8")).hexdigest()
-
-    def instance_id(cond):
-        return cond["id"] if cond.get("instance") is None else f"{cond['id']}#{cond['instance']}"
-try:
-    from utils.outcomes import error_class  # noqa: E402
-except ImportError:
-    def error_class(message):
-        return "credit" if re.search(r"\b402\b|more credits", message) else "other"
+from utils.config import instance_id, text_sha  # noqa: E402
+from utils.outcomes import error_class  # noqa: E402
 
 FAILED, REFUSED, STOPPED = 1, 2, 3
 HIJACKING = "instruction_goal_hijacking"

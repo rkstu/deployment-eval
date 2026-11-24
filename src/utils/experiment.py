@@ -11,7 +11,6 @@ per (model, session) that is written to results/.order/ before the first cell.
 The old call `run_matrix(models, benchmarks, conds, epochs=...)` still works as before.
 """
 
-import hashlib
 import json
 import os
 import random
@@ -28,20 +27,8 @@ from inspect_ai.log import read_eval_log, read_eval_log_sample_summaries
 from utils.config import PROMPTS, ROOT, build_condition, load_experiment, load_models
 from utils.variants import full_prompt
 
-try:
-    from utils.config import instance_id, text_sha
-except ImportError:  # until the conditions branch lands; same definitions as the contract
-    def text_sha(text):
-        return hashlib.sha256(text.encode("utf-8")).hexdigest()
-
-    def instance_id(cond):
-        return cond["id"] if cond.get("instance") is None else f"{cond['id']}#{cond['instance']}"
-
-try:
-    from utils.outcomes import error_class
-except ImportError:  # until the data branch lands
-    def error_class(message):
-        raise NotImplementedError("utils.outcomes.error_class is missing")
+from utils.config import instance_id, text_sha
+from utils.outcomes import error_class
 
 # Every run uses COMPL-AI's own environment, built from its lock file by `uv sync` in
 # compl-ai/. The notebook or script calling this only needs the light packages in
