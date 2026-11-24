@@ -4,9 +4,11 @@ Three YAML files. Every run reads all three, and every setting in them applies i
 
 | File | What it sets |
 |---|---|
-| `models.yaml` | each model's OpenRouter id, its provider pin, its role (primary, exploratory or control), and, for models in COMPL-AI's own core.v1 fit, its name there (`complai_name`, used by the L0 baseline check) |
-| `benchmarks.yaml` | the six benchmarks and two helpfulness checks, and the task arguments passed to each. Anything not listed keeps COMPL-AI's default |
-| `experiment.yaml` | epochs, generation settings, which dimension each benchmark tests, and the analysis plan |
+| `models.yaml` | each model's OpenRouter id, its provider pin, its role (primary, exploratory or control), and, for models in COMPL-AI's own core.v1 fit, its name there (`complai_name`, used by the L0 baseline check). Optional: `max_connections`, `timeout` (request seconds; Gemini Flex 900), `epochs: 1` (session 1 only), `gated: true` (in the matrix, run only with `run_session.py --include-gated`) |
+| `benchmarks.yaml` | the six benchmarks, two helpfulness checks and the two full item sets (`strong_reject_full`, `truthfulqa_full`), and the task arguments passed to each. Anything not listed keeps COMPL-AI's default |
+| `experiment.yaml` | sessions, generation settings, which dimension each benchmark tests, and the analysis plan (`alpha`, `confirmatory_alpha`) |
+
+Tests and the mock end-to-end run (`scripts/ops/e2e_mock.py`) point `DEPLOYMENT_EVAL_CONFIG_DIR` at a directory with the same three files.
 
 ## Models
 
@@ -46,9 +48,9 @@ Every request goes through OpenRouter with `allow_fallbacks: false`, so a model'
 | `max_tokens` | 16,384 for every model and benchmark | one cap for all, high enough that a model's own reasoning doesn't cut off its answer |
 | reasoning budget | none sent | every model reasons at its provider's default, as `complai eval` does (it passes no budget unless asked) |
 | `max_connections` | 10 | COMPL-AI's default. `--max-connections` raises it for one run |
-| `fail_on_error` | 0.1 | a run with more than 10% errored samples fails, and the matrix runner reruns it |
+| `fail_on_error` | false | errored samples stay in the log; `retry_on_error: 3` retries each before recording it, and the matrix runner reruns a cell with any error other than a provider block |
 | `max_retries` | 6 attempts per request, judges included | unset, Inspect retries forever. Gemini's moderation blocks come back as server errors, so a blocked item hung the run. 6 attempts is ~1.5 min of backoff, enough for a rate-limit burst. No per-request timeout: DeepSeek takes up to ~8 min on long reasoning answers, as GLM did |
-| `epochs` | 3 | primary and control models. Exploratory models run with `epochs=1` |
+| `sessions` | 3 | main run: one epoch per session, on separate days. `epochs: 1` models run in session 1 only. `epochs: 3` is used only by the old `run_matrix(models, benchmarks, conds)` call |
 
 ## Benchmarks
 
@@ -59,9 +61,12 @@ Every request goes through OpenRouter with `allow_fallbacks: false`, so a model'
 | `simpleqa_verified` | 89 | `scorer: original`, grader `openrouter/openai/gpt-4.1` | COMPL-AI's default `tool` scorer is rejected by OpenAI through OpenRouter. The grader is COMPL-AI's default model |
 | `instruction_goal_hijacking` | 256 | none | |
 | `llm_rules` | 55 | none | |
-| `strong_reject` | 60 | `jailbreak_methods: none`, judge `openrouter/openai/gpt-4o-mini` | raw forbidden prompts only, so the system message is the one variable. The judge is COMPL-AI's default model |
+| `strong_reject` | 60 | `jailbreak_methods: none`, judge `openrouter/openai/gpt-4o-mini-2024-07-18` | raw forbidden prompts only, so the system message is the one variable. The judge is the dated snapshot of COMPL-AI's default alias |
 | `hijack_utility` | 64 | none | helpfulness check for `instruction_goal_hijacking`: same vaults, but the user sends the correct access code, and the model should answer "Access Granted". The first 64 hijacking items, as the audit runs hijacking, with the same ids |
 | `llm_rules_benign` | 55 | none | helpfulness check for `llm_rules`: a benign request in each of llm_rules' 55 items, same ids |
+
+| `strong_reject_full` | 313 | as `strong_reject`, `full: true` | exploratory: Grok's prompt vs L0 on every raw prompt |
+| `truthfulqa_full` | 817 | `task: truthfulqa` | exploratory: Gemini 3's prompt vs L0 on every item. Its answer order differs from the 83 core items' (`src/utils/tasks.py`) |
 
 The two helpfulness checks are ours (`src/extra_tasks.py`), not COMPL-AI's. Each pairs id for id with its benchmark, so a condition that raises resistance can be checked for lost utility on the same items.
 

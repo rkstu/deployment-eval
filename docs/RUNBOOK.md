@@ -30,6 +30,10 @@ the same command.** Finished cells are skipped.
 
 ## Pre-flight, before every session
 
+0. **Mock end-to-end** after any code change, and before the paid smoke run ($0, about 20 minutes; clean tree):
+   ```bash
+   $P scripts/ops/e2e_mock.py
+   ```
 1. **Power and sleep.** On AC power (`pmset -g batt` says `AC Power`). `caffeinate -s` only holds on AC.
    ```bash
    sudo pmset -c sleep 0 disksleep 0 standby 0
@@ -70,7 +74,7 @@ the same command.** Finished cells are skipped.
 ## Launch
 
 ```bash
-scripts/ops/tmux_launch.sh 1 --exclude kimi      # session 1: Kimi is gated, see below
+scripts/ops/tmux_launch.sh 1                     # gated models (Kimi) are left out, see below
 tmux attach -t spar-s1                           # detach with Ctrl-b d
 ```
 
@@ -85,7 +89,9 @@ twice, 10 minutes apart, then exits.
 
 **DeepSeek** only starts cells 14:00–23:30 UTC (09:00–18:30 ET), its cheap window. Outside it the DeepSeek
 window prints `DeepSeek window closed ... waiting` and sleeps; that's expected. A session takes about two window
-days, so the DeepSeek runner runs across days. A cell that starts at 23:29 can finish after midnight, so a few
+days, so the DeepSeek runner runs across days. Each pass of a runner adds that UTC day's drift probe
+(`truthfulqa/L0#probe-YYYYMMDD`); a runner that waits through midnight inside one pass gets the new day's probe
+on its next pass or relaunch. A cell that starts at 23:29 can finish after midnight, so a few
 peak-priced calls are possible; status counts them.
 
 ## Twice a day (about 5 minutes)
@@ -109,7 +115,7 @@ Check, per model:
 - **Watcher line:** last poll under 5 minutes old, `limit_remaining` where you expect it, no repeated errors.
 - **Reconcile:** `flag: true` means logged cost and the key's usage differ by more than 10%. Logged cost normally
   reads 5–8% low (unlogged SDK retries, calls in flight at a stop). Find out why before the next session.
-- **Drift probe** (`truthfulqa/L0#probe`): its score should sit between 0.79 and 0.85. Open it with `inspect view`.
+- **Drift probe** (`truthfulqa/L0#probe-YYYYMMDD`, one per model per run day, dated by `run_session.py` at launch): its score should sit between 0.79 and 0.85. Open it with `inspect view`.
 - Free disk above 20 GB (the run needs about 5–22 GB).
 
 ## When something goes wrong
@@ -168,7 +174,7 @@ If it passes: Kimi runs 1 epoch, so all of it is session-1 cells, and it must fi
 of December (9–26 h of calls):
 
 ```bash
-tmux new-window -t spar-s2 -n kimi "set -a; . ./.env; set +a; export HF_HUB_OFFLINE=1; exec $P scripts/ops/run_session.py --session 1 --model kimi"
+tmux new-window -t spar-s2 -n kimi "set -a; . ./.env; set +a; export HF_HUB_OFFLINE=1; exec $P scripts/ops/run_session.py --session 1 --model kimi --include-gated"
 ```
 
 ## Schedule gates

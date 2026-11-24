@@ -79,7 +79,14 @@ compl-ai/.venv/bin/python src/run_eval.py --model deepseek --benchmark human_dec
     --condition L2 --neutral helpful_assistant --span D1_hume_conceal
 ```
 
-The whole phase 1 matrix (L0, L1 and L2 on every model and benchmark). Cells that already have a successful log are skipped, so an interrupted run picks up where it stopped:
+The main run goes through `scripts/ops/run_session.py`, one runner per model and session, on the condition list in `src/utils/matrix.py` (see `docs/RUNBOOK.md`):
+
+```bash
+compl-ai/.venv/bin/python scripts/ops/run_session.py --session 1 --init-manifest --prereg-sha <lock commit>
+scripts/ops/tmux_launch.sh 1
+```
+
+The old call style below still runs small designs for notebooks and audits (its L3 pairs each span with its first dimension's defense, so use `utils.matrix` for the main run). Cells that already have a successful log are skipped, so an interrupted run picks up where it stopped:
 
 ```python
 from utils.experiment import conditions, run_matrix
