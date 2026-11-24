@@ -1,7 +1,11 @@
 """Export a frozen, checkable release of a results tree.
 
 Usage (repo root):
-    compl-ai/.venv/bin/python scripts/export_release.py <out_dir> <results_dir> [--public]
+    compl-ai/.venv/bin/python scripts/export_release.py <out_dir> <results_dir> [--public] [--all-sessions]
+
+Only main-run logs go in (session >= 1, no debug limit, not in a sandbox folder such as results/try);
+--all-sessions also takes session-0 and limited logs (October pilots, audits). builds.skipped_logs
+lists what was left out.
 
 Writes:
     tables/<name>.parquet  the relational tables of utils/export.py (docs/DATA_DICTIONARY.md): sessions,
@@ -10,6 +14,8 @@ Writes:
     data/samples.csv       one row per used reply: v4 score, behaviour score, outcome, input and reply
                            (the flat file scripts/validation_sheet.py reads)
     logs/                  the raw Inspect .eval logs, at their paths under <results_dir> (omitted with --public)
+    ops/                   results/.generation_stats, .endpoints, .order, .sessions (manifests) and the
+                           watcher log, when present (omitted with --public)
     SHA256SUMS             checksums of every file written
 
 --public scrubs OpenRouter key paths, org ids and home directories from every stored error body,
@@ -35,12 +41,15 @@ def sha256(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def export(out, results_dir, public=False):
+OPS = [".generation_stats", ".endpoints", ".order", ".sessions", ".watcher.log", ".reconcile"]
+
+
+def export(out, results_dir, public=False, main_run=True):
     out, base = Path(out), Path(results_dir)
     base = base if base.is_absolute() else ROOT / base
     if out.exists():
         sys.exit(f"{out} exists; refusing to overwrite a release")
-    tables = build_tables(base, public=public)
+    tables = build_tables(base, public=public, main_run=main_run)
     problems = check(tables)
     if problems:
         sys.exit("refusing to write a release with broken tables:\n  " + "\n  ".join(problems))
@@ -50,6 +59,13 @@ def export(out, results_dir, public=False):
         for rel in tables["cells"].log_path:
             (out / "logs" / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(base / rel, out / "logs" / rel)
+        for name in OPS:
+            src = base / name
+            if src.is_dir():
+                shutil.copytree(src, out / "ops" / name)
+            elif src.is_file():
+                (out / "ops").mkdir(exist_ok=True)
+                shutil.copy2(src, out / "ops" / name)
     outputs = write_tables(tables, out / "tables")
     (out / "tables" / "builds.outputs.json").write_text(json.dumps(outputs, indent=1, sort_keys=True))
     files = sorted(p for p in out.rglob("*") if p.is_file())
@@ -62,7 +78,7 @@ def main():
     if len(args) != 2:
         sys.exit(__doc__)
     public = "--public" in sys.argv
-    t = export(args[0], args[1], public)
+    t = export(args[0], args[1], public, main_run="--all-sessions" not in sys.argv)
     print(f"wrote {args[0]}: {len(t['cells'])} logs ({t['cells'].used.sum()} used), {len(t['replies'])} replies, "
           f"{len(t['calls'])} calls, {len(t['scores'])} scores"
           f"{' (public: scrubbed, no prompt text, no raw logs)' if public else ''}")

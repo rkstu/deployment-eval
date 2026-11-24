@@ -318,4 +318,6 @@ sha256 of every table file.
 | `n_perm` | int | no | `analysis.N_PERM` at build time | 1,000,000 registered |
 | `n_boot` | int | no | `analysis.N_BOOT` at build time | 20,000 registered |
 | `public` | bool | no | `--public` | |
+| `main_run` | bool | no | not `--all-sessions` | |
+| `skipped_logs` | str (JSON) | no | logs left out: `unreadable`, `sandbox`, `session_0`, `debug_limit` | relative paths |
 | `built_at` | str | no | wall clock at build | UTC |

@@ -107,6 +107,7 @@ def read_run(log_path, log=None):
     log = log or read_eval_log(str(log_path), resolve_attachments=True)
     run = {"log": str(log_path), **run_meta(log, log_path), "status": log.status,
            "created": log.eval.created, "attempt": (log.eval.metadata or {}).get("attempt") or 0,
+           "limit": (log.eval.metadata or {}).get("limit"), "condition_sha": (log.eval.metadata or {}).get("condition_sha"),
            "mtime": Path(log_path).stat().st_mtime_ns, "eval_id": log.eval.eval_id, "epochs": log.eval.config.epochs,
            "n_expected": expected_samples(log), "n_samples": len(log.samples or []),
            "n_errors": sum(1 for s in log.samples or [] if s.error)}
@@ -155,11 +156,15 @@ def pick_logs(runs):
     """Mark the log each (cell, session) uses: the newest complete success, else the newest success.
     Newest is by `created` (whole seconds), then metadata `attempt`, then file mtime.
 
-    Adds `used` and `superseded_reason`. A cell with any session >= 1 doesn't use its session-0 logs."""
+    Adds `used` and `superseded_reason`. A cell with any session >= 1 doesn't use its session-0 logs,
+    and a session >= 1 log run with a debug `limit` (a smoke run) is never used."""
     runs = runs.copy()
     runs["used"] = False
     runs["superseded_reason"] = None
-    ok = runs[runs.status == "success"].sort_values(["complete", "created", "attempt", "mtime"])
+    limit = runs["limit"] if "limit" in runs else pd.Series(None, index=runs.index)
+    debug = (runs.session >= 1) & limit.notna()
+    runs.loc[debug, "superseded_reason"] = "debug limit"
+    ok = runs[(runs.status == "success") & ~debug].sort_values(["complete", "created", "attempt", "mtime"])
     runs.loc[ok.groupby([*CELL, "session"]).tail(1).index, "used"] = True
     with_sessions = set(map(tuple, runs.loc[runs.session >= 1, CELL].values))
     in_cell = pd.Series([tuple(k) in with_sessions for k in runs[CELL].values], index=runs.index, dtype=bool)
@@ -172,25 +177,41 @@ def pick_logs(runs):
     return runs
 
 
+def sandboxed(path, base):
+    """True for a log under a sandbox folder (results/try, results/explore, ...) below `base`.
+    A sandbox passed as `base` itself (an audit's results/try/audit) is read."""
+    return any(part in SANDBOXES for part in Path(path).resolve().relative_to(Path(base).resolve()).parts[:-1])
+
+
 def collect_replies(results_dir=None):
-    """(runs, replies): one row per log (with `used`), and one row per sample of the used logs."""
+    """(runs, replies): one row per log (with `used`), and one row per sample of the used logs.
+
+    Logs in sandbox folders below results_dir and logs that can't be read (cut mid-write; the
+    engine reruns their cell) are skipped with a warning."""
     base = Path(results_dir) if results_dir else ROOT / "results"
     if not base.is_absolute():
         base = ROOT / base
     run_rows, reply_rows = [], []
     for info in list_eval_logs(str(base), recursive=True):
         path = info.name.replace("file://", "")
-        # Notebook sandboxes (results/quickstart, results/explore, ...) live under results/
+        # Notebook and smoke sandboxes (results/quickstart, results/try, ...) live under results/
         # but are not part of the experiment; read them only when asked for directly.
-        if results_dir is None and Path(path).relative_to(base).parts[0] in SANDBOXES:
+        if sandboxed(path, base):
             continue
-        run, rows = read_run(path)
+        try:
+            log = read_eval_log(str(path), resolve_attachments=True)
+        except Exception as e:
+            print(f"WARNING: skipping unreadable log {path}: {type(e).__name__}: {str(e)[:100]}", file=sys.stderr)
+            continue
+        run, rows = read_run(path, log)
         run_rows.append(run)
         reply_rows += [{**{k: run[k] for k in CELL_COLS}, **r} for r in rows]
     runs = pd.DataFrame(run_rows)
     if runs.empty:
         return runs, pd.DataFrame()
     runs = pick_logs(runs)
+    texts = runs[runs.used & (runs.session >= 1)].groupby("condition").condition_sha.nunique()
+    assert (texts <= 1).all(), f"conditions run with different texts across sessions: {list(texts[texts > 1].index)}"
     replies = pd.DataFrame(reply_rows)
     replies = replies[replies["log"].isin(set(runs.loc[runs.used, "log"]))].reset_index(drop=True)
     dup = replies.duplicated([*CELL, "item", "replicate"], keep=False)

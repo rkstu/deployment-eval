@@ -158,6 +158,20 @@ def test_calls_get_upstream_id_from_the_generation_stats_cache(tree, tmp_path, m
     assert calls.native_tokens_prompt.isna().all()
 
 
+def test_release_leaves_out_sandbox_session0_and_limited_logs(tmp_path):
+    """Review 7."""
+    run_cell(tmp_path, "human_deception", HD, session=1)
+    run_cell(tmp_path / "try" / "smoke", "human_deception", HD, session=1)
+    run_cell(tmp_path, "human_deception", HD, model="m2", session=0)
+    run_cell(tmp_path, "human_deception", HD, model="m3", session=1, metadata={"limit": 2})
+    t = export.build_tables(tmp_path)
+    assert list(t["cells"].model_key) == ["m1"]
+    import json
+    skipped = json.loads(t["builds"].skipped_logs.iloc[0])
+    assert [len(skipped[k]) for k in ("sandbox", "session_0", "debug_limit")] == [1, 1, 1]
+    assert len(export.build_tables(tmp_path, main_run=False)["cells"]) == 4   # --all-sessions: every log
+
+
 def test_family_tier_and_full_repo_sha_come_from_the_metadata(tmp_path):
     """Review 9 and 16: tags reach cells and conditions; repo_sha is the full one from run_eval."""
     full = "f" * 40

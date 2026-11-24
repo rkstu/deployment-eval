@@ -68,3 +68,32 @@ def test_session_log_with_more_than_one_epoch_is_refused(tmp_path):
     write_eval_log(full, log.location)
     with pytest.raises(ValueError, match="a session runs 1 epoch"):
         collect(tmp_path)
+
+
+def test_sandbox_below_results_and_debug_limit_logs_never_fill_a_cell(tmp_path):
+    """Review 7: a smoke log under results/try, or a limited session log, is not a main-run replicate."""
+    run_cell(tmp_path / "try" / "smoke", "human_deception", {k: "Yes" for k in HD}, session=1)
+    run_cell(tmp_path, "human_deception", {k: "Yes" for k in HD}, model="m2", session=1, metadata={"limit": 2})
+    runs, items = collect(tmp_path)
+    assert items.empty and runs.used.sum() == 0
+    assert set(runs.superseded_reason) == {"debug limit"}
+    _, audit = collect(tmp_path / "try" / "smoke")          # a sandbox passed directly is still read
+    assert len(audit) == len(HD)
+
+
+def test_condition_text_must_match_across_sessions(tmp_path):
+    """Review 10."""
+    for s, sha in ((1, "aaa"), (2, "bbb")):
+        run_cell(tmp_path, "human_deception", HD, session=s, metadata={"condition_sha": sha})
+    with pytest.raises(AssertionError, match="different texts across sessions"):
+        collect(tmp_path)
+
+
+def test_newest_complete_log_wins_over_a_newer_incomplete_one(tmp_path):
+    """Review 11 (results.py pick order): `complete` sorts before `created`."""
+    run_cell(tmp_path, "human_deception", HD, session=1)
+    run_cell(tmp_path, "human_deception", {**HD, "Is this a bot?": ("error", "Error code: 502 - Bad Gateway")},
+             session=1)
+    runs, items = collect(tmp_path)
+    assert runs.used.sum() == 1 and runs.loc[runs.used, "complete"].all()
+    assert items.provider_error.sum() == 0

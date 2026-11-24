@@ -208,15 +208,28 @@ def _item_set(log, samples):
     return ids
 
 
-def build_tables(results_dir, public=False):
+def build_tables(results_dir, public=False, main_run=True):
+    """main_run=True (a release) keeps only main-run logs: session >= 1, no debug limit, not in a sandbox
+    folder below results_dir. Unreadable logs are skipped either way; builds records what was left out."""
     base = Path(results_dir)
+    skipped = {"unreadable": [], "sandbox": [], "session_0": [], "debug_limit": []}
     scorers = scorer_rows()
     sid = {s["name"]: s["scorer_id"] for s in scorers}
     run_rows, cells, replies, calls, scores, items, item_sets, conds = [], [], [], [], [], {}, {}, {}
     for info in sorted(list_eval_logs(str(base), recursive=True), key=lambda i: i.name):
         path = info.name.replace("file://", "")
-        log = read_eval_log(path, resolve_attachments=True)
+        if main_run and results.sandboxed(path, base):
+            skipped["sandbox"].append(_rel(path, base))
+            continue
+        try:
+            log = read_eval_log(path, resolve_attachments=True)
+        except Exception:
+            skipped["unreadable"].append(_rel(path, base))
+            continue
         run, rows = results.read_run(path, log)
+        if main_run and (run["session"] < 1 or run["limit"] is not None):
+            skipped["session_0" if run["session"] < 1 else "debug_limit"].append(_rel(path, base))
+            continue
         run_rows.append(run)
         meta, cond, model = log.eval.metadata or {}, (log.eval.metadata or {}).get("condition") or {}, log.eval.model
         bench, cid, cell_id = run["benchmark"], run["condition"], log.eval.eval_id
@@ -370,7 +383,8 @@ def build_tables(results_dir, public=False):
                             inspect.getsource(build_tables))
     builds = pd.DataFrame([{"build_id": sha256(inputs + code + str(public))[:16], "code_sha256": code,
                             "input_manifest_sha256": inputs, "n_logs": len(cells), "n_perm": analysis.N_PERM,
-                            "n_boot": analysis.N_BOOT, "public": public,
+                            "n_boot": analysis.N_BOOT, "public": public, "main_run": main_run,
+                            "skipped_logs": _json(skipped),
                             "built_at": datetime.now(timezone.utc).isoformat()}])
     return {"sessions": sessions, "cells": cells, "conditions": conditions, "lines": lines, "items": items,
             "item_sets": item_sets, "replies": replies, "calls": calls, "scores": scores, "scorers": scorers,
