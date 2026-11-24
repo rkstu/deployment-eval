@@ -99,8 +99,10 @@ def test_kimi_is_gated(conds):
 
 
 def test_drift_probe():
+    from datetime import date
+    assert instance_id(drift_probe_condition(date(2026, 12, 2))) == "L0#probe-20261202"   # one cell per run day
     p = drift_probe_condition()
-    assert instance_id(p) == "L0#probe" and p["benchmarks"] == ["truthfulqa"] and p["epochs"] == 1 and p["text"] == ""
+    assert instance_id(p).startswith("L0#probe-") and p["benchmarks"] == ["truthfulqa"] and p["epochs"] == 1 and p["text"] == ""
 
 
 def test_text_sha_is_stable(conds):

@@ -120,7 +120,7 @@ log's metadata; the export refuses to run if the used cells of one instance carr
 |---|---|---|---|---|
 | `condition_instance_id` | str | no | as in `cells` | `id` or `id#instance` |
 | `condition_id` | str | yes | log: `eval.metadata.condition.id` | the text's id |
-| `instance` | str | yes | log: `eval.metadata.instance` | null, `r2` (repeat), `probe` (drift probe) |
+| `instance` | str | yes | log: `eval.metadata.instance` | null, `r2` (repeat), `probe-YYYYMMDD` (that day's drift probe) |
 | `level` | str | yes | `condition.level` | `L0`-`L3`, `X_full`, `X_stack`, `X_compose`, `P` (planted) |
 | `neutral` | str | yes | `condition.neutral` | neutral prompt name |
 | `span` | str | yes | `condition.span` | span name(s), `+`-joined |
@@ -252,6 +252,10 @@ Grain: one row per model call attempt that Inspect logged (target, judge, grader
 | `retries` | int | yes | `event.retries` | |
 | `error` | str | yes | `event.error`, first 4,000 chars | public: scrubbed |
 | `error_class` | str | yes | `outcomes.error_class(error)` | enum above |
+| `upstream_id` | str | yes | `/api/v1/generation` `upstream_id`, from `results/.generation_stats/generations.jsonl` (`scripts/ops/generation_stats.py`); null until that post-pass has fetched the call | provider's own id |
+| `native_tokens_prompt` | int | yes | same record, `native_tokens_prompt` | provider tokens |
+| `native_tokens_completion` | int | yes | same record, `native_tokens_completion` | provider tokens |
+| `native_tokens_reasoning` | int | yes | same record, `native_tokens_reasoning` | provider tokens |
 
 ## `scores`
 
@@ -285,7 +289,7 @@ Grain: one row per scorer version. Key: `scorer_id`.
 
 ## `probes`
 
-Grain: one row per drift-probe log (condition instance `...#probe`). Key: `probe_id`.
+Grain: one row per drift-probe log (condition instance `L0#probe-YYYYMMDD`, one per model and run day). Key: `probe_id`.
 
 | Column | Type | Null | Source | Values / unit |
 |---|---|---|---|---|

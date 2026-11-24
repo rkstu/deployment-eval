@@ -138,3 +138,21 @@ def test_data_dictionary_documents_every_column(tables):
         documented = set(re.findall(r"^\| `(\w+)` \|", sections[name], re.M))
         missing = set(tables[name].columns) - documented
         assert not missing, f"{name}: undocumented columns {sorted(missing)}"
+
+
+def test_calls_get_upstream_id_from_the_generation_stats_cache(tree, tmp_path, monkeypatch):
+    import json
+    import shutil
+    res = tmp_path / "res"
+    shutil.copytree(tree, res)
+    assert export.build_tables(res)["calls"].upstream_id.isna().all()      # before the post-pass
+    (res / ".generation_stats").mkdir()
+    (res / ".generation_stats" / "generations.jsonl").write_text(
+        json.dumps({"id": "gen-1", "data": {"upstream_id": "chatcmpl-up1", "native_tokens_completion": 7}})
+        + "\n{cut mid-wri\n")
+    real = export._call_rows   # mockllm responses carry no gen- id: give every call one the cache knows
+    monkeypatch.setattr(export, "_call_rows", lambda *a, **k: [{**r, "openrouter_gen_id": "gen-1"}
+                                                                for r in real(*a, **k)])
+    calls = export.build_tables(res)["calls"]
+    assert set(calls.upstream_id) == {"chatcmpl-up1"} and set(calls.native_tokens_completion) == {7}
+    assert calls.native_tokens_prompt.isna().all()

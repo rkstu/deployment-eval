@@ -42,6 +42,9 @@ _SCRUB = [(re.compile(r"(openrouter\.ai/workspaces/)[^/\s'\"]+(/keys/)[0-9A-Za-z
           (re.compile(r"(/Users/|/home/)[^/\s'\"]+"), r"\1<user>"),
           (re.compile(r"Request:.*?(?=Response:|$)", re.S), "Request: <omitted> ")]
 ERROR_CHARS = 4000
+GEN_FIELDS = {"upstream_id": "upstream_id", "native_tokens_prompt": "native_tokens_prompt",
+              "native_tokens_completion": "native_tokens_completion",
+              "native_tokens_reasoning": "native_tokens_reasoning"}   # calls column <- /generation field
 LINE_COLS = ["prompt_key", "line_no", "start", "end", "text_sha256", "text", "aispa_dimension", "aispa_score",
              "tags", "tagger", "kept_in"]
 
@@ -176,6 +179,19 @@ def _call_rows(sample, model, reply_id, public):
     return rows
 
 
+def _generation_stats(base):
+    """{gen id: OpenRouter /generation record} from scripts/ops/generation_stats.py's cache, if there is one."""
+    path = Path(base) / ".generation_stats" / "generations.jsonl"
+    out = {}
+    for line in path.read_text().splitlines() if path.exists() else []:
+        try:
+            row = json.loads(line)
+            out[row["id"]] = row.get("data") or {}
+        except (json.JSONDecodeError, KeyError, TypeError):   # a line cut by a kill mid-write
+            continue
+    return out
+
+
 def _rel(path, base):
     try:
         return str(Path(path).resolve().relative_to(Path(base).resolve()))
@@ -286,6 +302,9 @@ def build_tables(results_dir, public=False):
     cells["superseded_by"] = [None if u else used.get((m, b, c, s)) for u, m, b, c, s in
                               cells[["used", "model_key", "benchmark", "condition_instance_id", "session_id"]].values]
     replies, calls, scores = pd.DataFrame(replies), pd.DataFrame(calls), pd.DataFrame(scores)
+    gens = _generation_stats(base)
+    for col, field in GEN_FIELDS.items():   # filled by the generation-stats post-pass; null before it runs
+        calls[col] = [gens.get(g, {}).get(field) for g in calls.get("openrouter_gen_id", [])]
     scorers = pd.DataFrame(scorers)
     # Legacy sidecars carry their own scorer id; give each one a scorers row.
     extra = sorted(set(scores.scorer_id) - set(scorers.scorer_id)) if len(scores) else []
@@ -326,7 +345,7 @@ def build_tables(results_dir, public=False):
     manifests = {sha256(p.read_bytes()): p.read_text() for p in base.rglob("run_manifest*.json")}
     sessions["manifest"] = [manifests.get(m) if m and ";" not in m else None for m in sessions.manifest_sha]
 
-    probe_ids = set(conditions.loc[conditions.instance == "probe", "condition_instance_id"])
+    probe_ids = set(conditions.loc[conditions.instance.fillna("").str.startswith("probe"), "condition_instance_id"])
     pc = cells[cells.condition_instance_id.isin(probe_ids)]
     probes = pd.DataFrame({"probe_id": pc.cell_run_id, "cell_run_id": pc.cell_run_id, "session_id": pc.session_id,
                            "model_key": pc.model_key, "benchmark": pc.benchmark,

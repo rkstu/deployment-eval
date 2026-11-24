@@ -3,7 +3,7 @@ The main run's condition list: pre-registration v4, plus Tier 1 and Tier 2 (main
 
 Every entry is a condition dict (config.build_condition / utils.variants) with five more keys:
 
-    instance      None, or "r2" for a repeat, "probe" for the drift probe (config.instance_id)
+    instance      None, or "r2" for a repeat, "probe-YYYYMMDD" for that day's drift probe (config.instance_id)
     hijack_items  256 or 64 items of instruction_goal_hijacking (v4 section 2)
     family        "confirmatory_prompt" (v4's 7 whole prompts), "exploratory" (added after v4), or None
     benchmarks    benchmark keys this condition runs on
@@ -20,6 +20,7 @@ Run `python -m utils.matrix` from src/ to print summary().
 """
 
 from collections import Counter
+from datetime import datetime, timezone
 
 from utils.config import build_condition, instance_id, load_experiment, load_models
 from utils.variants import CONFIRMATORY_SOURCES, GEMINI_FORMAT_LINE, edited_prompt, full_prompt, plant
@@ -121,9 +122,14 @@ def main_run_conditions():
     return _v4() + t1 + t2
 
 
-def drift_probe_condition():
-    """L0 on truthfulqa (fixed answer order, no judge), 1 epoch, once a day on every model."""
-    return {**_entry(build_condition("L0"), "T1", 64, benchmarks=["truthfulqa"], instance="probe"), "epochs": 1}
+def drift_probe_condition(day=None):
+    """L0 on truthfulqa (fixed answer order, no judge), 1 epoch, once a day on every model.
+
+    The instance carries the day (UTC, default today), so each run day's probe is its own cell
+    (L0#probe-20261202) and never an L0 replicate. scripts/ops/run_session.py sets it at launch."""
+    day = day or datetime.now(timezone.utc).date()
+    return {**_entry(build_condition("L0"), "T1", 64, benchmarks=["truthfulqa"], instance=f"probe-{day:%Y%m%d}"),
+            "epochs": 1}
 
 
 def cells(conds, include_gated=False):
