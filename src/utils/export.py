@@ -417,6 +417,7 @@ def _lines(conditions, public):
     if conditions.empty:
         return pd.DataFrame(columns=LINE_COLS)
     full = conditions[(conditions.level == "X_full") & conditions.variant.fillna("").str.endswith("__full")]
+    full = full.drop_duplicates("prompt_key")   # a repeat (X_full__gemini3__full#r2) has the same lines
     for _, f in full.iterrows():
         key, text = f.prompt_key, f.text
         try:

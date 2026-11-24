@@ -189,3 +189,12 @@ def test_no_irt_params_on_raw_strong_reject():
                                                                            "item_id": "1"}])
     out = export._add_irt(items).set_index("benchmark")
     assert pd.isna(out.loc["strong_reject", "irt_difficulty"])
+
+
+def test_a_repeated_whole_prompt_does_not_duplicate_its_lines(tmp_path):
+    gemini = variants._body(variants.FULL_PROMPT_SOURCES["gemini3"]).strip()
+    meta = {"condition": {"id": "X_full__gemini3__full", "level": "X_full", "variant": "gemini3__full", "text": gemini}}
+    for instance in (None, "r2"):
+        run_cell(tmp_path, "human_deception", HD, cond_id="X_full__gemini3__full", level="X_full", text=gemini,
+                 instance=instance, session=1, metadata=meta)
+    assert export.check(export.build_tables(tmp_path)) == []
