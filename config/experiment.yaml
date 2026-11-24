@@ -21,7 +21,7 @@ targets:
   llm_rules: D5
   strong_reject: D6
 
-# Pre-registration v4, as text. analysis.py reads only `alpha` from here; its own constants hold the rest.
+# Pre-registration v4, as text. analysis.py reads `alpha` and `confirmatory_alpha` from here; its own constants hold the rest.
 analysis:
   test: paired sign-flip permutation on per-item scores averaged over sessions
   permutations: 1000000        # seed 0

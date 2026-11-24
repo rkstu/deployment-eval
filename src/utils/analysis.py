@@ -276,7 +276,8 @@ def span_effects(items, neutral, column="score"):
         # The family's size is fixed by the config, whatever was run: primary models x benchmarks.
         n_primary = sum(m.get("role") == "primary" for m in models.values())
         confirmatory["p_holm"] = holm(confirmatory["p"], m=n_primary * len(targets))
-        confirmatory["significant"] = confirmatory["p_holm"] < exp["analysis"]["alpha"]
+        confirmatory["alpha"] = exp["analysis"]["confirmatory_alpha"]
+        confirmatory["significant"] = confirmatory["p_holm"] < exp["analysis"]["confirmatory_alpha"]
         confirmatory = add_labels(confirmatory, "significant")
     return per_span, confirmatory
 
@@ -302,7 +303,7 @@ def whole_prompt_effects(items, column="score"):
     """
     from utils.variants import CONFIRMATORY_SOURCES   # never the exploratory prompts (contract §1)
     exp, models = load_experiment(), load_models()
-    alpha, targets = exp["analysis"]["alpha"], exp["targets"]
+    alpha, confirmatory_alpha, targets = exp["analysis"]["alpha"], exp["analysis"]["confirmatory_alpha"], exp["targets"]
     primary = [k for k, m in models.items() if m.get("role") == "primary"]
     items = items[items.model.isin(primary) & items.benchmark.isin(targets)]
     treat = {f"X_full__{k}__full": k for k in CONFIRMATORY_SOURCES}
@@ -330,17 +331,21 @@ def whole_prompt_effects(items, column="score"):
                      **paired_test(a, b), **_room(a, b, len(d))})
     pooled = pd.DataFrame(rows)
 
-    def family(t, m):
+    def family(t, m, a):
         if t.empty:
             return t
         t = t.copy()
         t["p_holm"] = holm(t["p"], m=m)
-        t["significant"] = t["p_holm"] < alpha
+        t["alpha"] = a
+        t["significant"] = t["p_holm"] < a
         return add_labels(t, "significant")
 
     in_rep = [(p == REPLICATION_PROMPT) and ((b, m) in REPLICATION)
               for p, b, m in zip(cells.prompt, cells.benchmark, cells.model)]
-    return family(pooled, n), family(cells, n * len(primary)), family(cells[in_rep], len(REPLICATION))
+    # The pooled family is confirmatory (alpha split over the span and whole-prompt families); the
+    # per-model cells and the replication tests are read at alpha.
+    return (family(pooled, n, confirmatory_alpha), family(cells, n * len(primary), alpha),
+            family(cells[in_rep], len(REPLICATION), alpha))
 
 
 if __name__ == "__main__":
