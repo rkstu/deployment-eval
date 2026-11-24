@@ -52,8 +52,11 @@ samples = [clean.model_copy(update={"id": i, "epoch": e, "error": None})
 if mode == "hole":
     samples = samples[:-1]
 if mode in ("error", "blocked"):
-    msg = "RuntimeError('500 internal server error')" if mode == "error" else "RuntimeError('403 BLOCKED')"
-    samples[0] = samples[0].model_copy(update={"error": EvalError(message=msg, traceback="", traceback_ansi="")})
+    msg = "RuntimeError('500 internal server error')" if mode == "error" else \
+        "Error code: 403 - BLOCKED: flagged for possible biological risk"
+    # The target call itself failed, so the sample has no reply event (as in a real 403).
+    samples[0] = samples[0].model_copy(update={"error": EvalError(message=msg, traceback="", traceback_ansi=""),
+                                               "events": [], "output": None})
 log.samples = samples
 log.status = "success"
 log.eval.dataset.samples = n

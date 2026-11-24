@@ -45,6 +45,25 @@ def test_complete_on_real_mockllm_log(template, monkeypatch, tmp_path):
     assert not _complete(d, want)                               # a non-blocked error is a hole
 
 
+def test_judge_error_is_a_hole(judge_403, tmp_path):
+    d = tmp_path / "cell"
+    d.mkdir()
+    (d / judge_403.name).write_bytes(judge_403.read_bytes())
+    want = {"condition_sha": "abc", "model_key": "m3", "session": 1, "limit": None}
+    assert experiment.error_class("Error code: 403 - flagged for x") == "blocked"   # the summary alone says outcome
+    assert not _complete(d, want)
+
+
+def test_cancelled_sample_is_a_hole(template, tmp_path):
+    from inspect_ai.log import EvalError, read_eval_log, write_eval_log
+    log = read_eval_log(str(template))
+    log.samples[0].error = EvalError(message="CancelledError('Cancelled via cancel scope')", traceback="",
+                                     traceback_ansi="")
+    d = tmp_path / "cell"
+    write_eval_log(log, str(d / template.name))
+    assert not _complete(d, {"condition_sha": "abc", "model_key": "m3", "session": 1, "limit": None})
+
+
 def test_truncated_log_is_not_done_and_does_not_crash(template, tmp_path, fake):
     d = cell_dir(fake, "m3", "human_deception", "L0", 1)
     d.mkdir(parents=True)
@@ -253,3 +272,24 @@ def test_sigint_reaches_child_group_and_exits_3(fake):
         os.killpg(child, 0)
     assert not list(pids.glob("*.pid"))
     assert len(fake.calls()) == 1                                    # truthfulqa never started
+
+
+def test_gated_models_run_only_when_opened(fake, monkeypatch):
+    from utils import config
+    models = {**MODELS_GATED}
+    real = config._load
+    monkeypatch.setattr(config, "_load", lambda name: {"models": models}.get(name) or real(name))
+    assert run_matrix(["m3", "kimi"], [cond()], 1, results_dir=fake.results, dry_run=True) == [
+        ("m3", "human_deception", cond())]
+    assert len(run_matrix(["m3", "kimi"], [cond()], 1, results_dir=fake.results, dry_run=True,
+                          include_gated=True)) == 2
+
+
+def test_main_run_refuses_conditions_not_built_by_the_matrix(fake):
+    loose = {k: v for k, v in cond().items() if k not in ("benchmarks", "hijack_items", "models")}
+    with pytest.raises(ValueError, match="utils.matrix"):
+        run_matrix(["m3"], [loose], 1, results_dir=fake.results, dry_run=True)
+
+
+MODELS_GATED = {"m3": {"inspect_id": "mockllm/model", "role": "primary"},
+                "kimi": {"inspect_id": "mockllm/model", "role": "exploratory", "epochs": 1, "gated": True}}

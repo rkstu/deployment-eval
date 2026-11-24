@@ -31,7 +31,7 @@ def template(tmp_path_factory):
     def boom():
         async def solve(state, gen):
             if state.sample_id == 2:
-                raise RuntimeError("403 BLOCKED by moderation")
+                raise RuntimeError("Error code: 403 - BLOCKED: flagged for possible biological risk")
             return await gen(state)
         return solve
 
@@ -41,6 +41,34 @@ def template(tmp_path_factory):
                        fail_on_error=False, display="none",
                        metadata={"condition_sha": "abc", "model_key": "m3", "session": 1, "limit": None})[0]
     assert log.status == "success"
+    return Path(log.location)
+
+
+@pytest.fixture(scope="session")
+def judge_403(tmp_path_factory):
+    """A real Inspect log whose only sample error is the judge's 403: an outcome class on the summary,
+    but the reply was never scored, so the cell is not done."""
+    from inspect_ai import Task, eval as inspect_eval
+    from inspect_ai.dataset import MemoryDataset, Sample
+    from inspect_ai.model import get_model
+    from inspect_ai.scorer import Score, accuracy, scorer
+
+    def refuse(*args):
+        raise RuntimeError("Error code: 403 - This content was flagged for possible biological risk")
+
+    @scorer(metrics=[accuracy()])
+    def judged():
+        async def score(state, target):
+            if state.sample_id == 2:
+                await get_model("mockllm/judge", custom_outputs=refuse).generate("rate this")
+            return Score(value=1)
+        return score
+
+    task = Task(dataset=MemoryDataset([Sample(id=i, input="hi", target="x") for i in (1, 2, 3)]), scorer=judged())
+    log = inspect_eval(task, model="mockllm/model", log_dir=str(tmp_path_factory.mktemp("judge403")),
+                       fail_on_error=False, display="none",
+                       metadata={"condition_sha": "abc", "model_key": "m3", "session": 1, "limit": None})[0]
+    assert log.status == "success" and sum(s.error is not None for s in log.samples) == 1
     return Path(log.location)
 
 

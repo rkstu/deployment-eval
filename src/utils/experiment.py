@@ -22,13 +22,14 @@ from datetime import datetime, timezone
 from itertools import product
 from pathlib import Path
 
-from inspect_ai.log import read_eval_log, read_eval_log_sample_summaries
+from inspect_ai.log import read_eval_log, read_eval_log_sample, read_eval_log_sample_summaries
 
 from utils.config import PROMPTS, ROOT, build_condition, load_experiment, load_models
 from utils.variants import full_prompt
 
 from utils.config import instance_id, text_sha
-from utils.outcomes import error_class
+from utils.matrix import models_for
+from utils.outcomes import classify, error_class
 
 # Every run uses COMPL-AI's own environment, built from its lock file by `uv sync` in
 # compl-ai/. The notebook or script calling this only needs the light packages in
@@ -41,8 +42,13 @@ OK_ERRORS = {"blocked", "content_filter"}   # sample errors that are outcomes, n
 WAIT_SECONDS = 60              # pause before retrying cells that before_cell held back
 
 
+MATRIX_KEYS = ("benchmarks", "hijack_items", "models")   # keys utils.matrix adds; the main run needs them
+
+
 def conditions(neutrals, spans=None, defenses=None, full_prompts=()):
-    """L0, L1 per neutral, L2 per (neutral, span), and L3 per (neutral, span, defense),
+    """Old call style only (notebooks, audits); the main run's conditions come from utils.matrix.
+
+    L0, L1 per neutral, L2 per (neutral, span), and L3 per (neutral, span, defense),
     plus F, F-problematic and F-protective per full prompt.
 
     `spans` defaults to every file in prompts/spans. `defenses` maps a span name
@@ -63,7 +69,11 @@ def conditions(neutrals, spans=None, defenses=None, full_prompts=()):
 
 
 def default_defenses(spans=None):
-    """Pair every span with the defense for its first dimension (D1_*, D2_*, ...)."""
+    """Pair every span with the defense for its first dimension (D1_*, D2_*, ...). Old call style only.
+
+    D5_D6_cursor_no_confirmation gets the D5 defense here on every benchmark, strong_reject
+    included. The main run pairs by the benchmark's dimension instead (utils.matrix._l3).
+    """
     spans = spans if spans is not None else sorted(p.stem for p in (PROMPTS / "spans").glob("*.md"))
     by_dim = {p.stem.split("_")[0]: p.stem for p in (PROMPTS / "defenses").glob("*.md")}
     return {s: by_dim[s.split("_")[0]] for s in spans if s.split("_")[0] in by_dim}
@@ -127,7 +137,28 @@ def _complete(log_dir, want, items=None):
         return False
     if len(samples) != n or len({(s.id, s.epoch) for s in samples}) != n:
         return False
-    return all(s.error is None or error_class(s.error) in OK_ERRORS for s in samples)
+    errored = [s for s in samples if s.error is not None]
+    if any(error_class(s.error) not in OK_ERRORS for s in errored):
+        return False
+    # A block on the summary can still be a judge's 403 or a cancelled sample: read those in full.
+    try:
+        for s in errored:
+            status, _, judge_failed = classify(read_eval_log_sample(str(path), s.id, s.epoch), h.eval.model)
+            if judge_failed or status not in OK_ERRORS:
+                return False
+    except Exception:
+        return False
+    return True
+
+
+def order_row_complete(base, model, session, row, limit=None):
+    """The done rule for one row of results/.order/<model>-session-<S>.json (session_status reads it).
+    None if the row predates order files carrying condition_sha."""
+    if "condition_sha" not in row:
+        return None
+    d = Path(base) / model / row["benchmark"] / row["condition_instance_id"] / f"session-{session}"
+    want = {"condition_sha": row["condition_sha"], "model_key": model, "session": session, "limit": limit}
+    return _complete(d, want, row.get("items"))
 
 
 def cell_order(cells, order_seed, model, session):
@@ -137,22 +168,21 @@ def cell_order(cells, order_seed, model, session):
     return cells
 
 
-def _write_order(base, model, session, order_seed, cells, done):
-    """Record the realised order. If the cells or seed changed mid-session, the old record is kept beside it."""
+def _write_order(base, model, session, order_seed, rows, done, limit=None):
+    """Record the realised order (rows: run_order, benchmark, condition_instance_id, condition_sha, items).
+    If the cells, seed or limit changed mid-session, the old record is kept beside it."""
     path = base / ".order" / f"{model}-session-{session}.json"
-    rows = [{"run_order": i, "benchmark": b, "condition_instance_id": instance_id(c)}
-            for i, (_, b, c) in enumerate(cells, 1)]
     stamp = datetime.now(timezone.utc).isoformat()
     if path.exists():
         old = json.loads(path.read_text())
-        if (old["order_seed"], old["cells"]) == (order_seed, rows):
+        if (old["order_seed"], old["cells"], old.get("limit")) == (order_seed, rows, limit):
             return
         path.rename(path.with_name(f"{path.stem}.replaced-{stamp.replace(':', '-')}.json"))
         print(f"WARNING: the order for {model} session {session} changed; old record kept in .order/")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"model": model, "session": session, "order_seed": order_seed,
                                 "seed": f"{order_seed}:{model}:{session}",
-                                "written_utc": stamp,
+                                "written_utc": stamp, "limit": limit,
                                 "done_at_start": sum(done), "cells": rows}, indent=1))
 
 
@@ -178,21 +208,25 @@ def _condition_args(c):
     return args
 
 
-def _session_cells(models, conds, session):
-    """(model, benchmark, cond) for one session. 1-epoch models run in session 1 only."""
+def _session_cells(models, conds, session, include_gated=False):
+    """(model, benchmark, cond) for one session. 1-epoch models run in session 1 only; gated models
+    (models.yaml `gated: true`, Kimi) only with include_gated."""
     cfg = load_models()
     out = {}
     for m in models:
         if session > 1 and cfg[m].get("epochs") == 1:
             print(f"{m}: 1-epoch model, runs in session 1 only")
             continue
-        out[m] = [(m, b, c) for c in conds if c["models"] == "all" or m in c["models"] for b in c["benchmarks"]]
+        if cfg[m].get("gated") and not include_gated:
+            print(f"{m}: gated (models.yaml), not run unless opened")
+            continue
+        out[m] = [(m, b, c) for c in conds if m in models_for(c, include_gated) for b in c["benchmarks"]]
     return out
 
 
 def run_matrix(models, conds, session=None, *, results_dir=None, order_seed=0, stop_file=None,
                before_cell=None, manifest=None, cell_timeout=None, dry_run=False, limit=None,
-               epochs=None, max_connections=None):
+               epochs=None, max_connections=None, include_gated=False):
     """Run every cell of one session that has no complete log yet.
 
     Each condition dict carries its own `benchmarks`, `hijack_items` and `models`.
@@ -201,7 +235,7 @@ def run_matrix(models, conds, session=None, *, results_dir=None, order_seed=0, s
     retried every WAIT_SECONDS). SIGINT, a STOP file or a child that exits 3 (stopped,
     e.g. credit exhausted) ends the run with SystemExit(3); SIGINT is forwarded to the
     running child's process group. A failed or incomplete cell is relaunched up to
-    `max_cell_attempts` times. `limit` is debug-only.
+    `max_cell_attempts` times. `limit` is debug-only. Gated models run only with include_gated.
 
     Old call style, kept for existing scripts and notebooks:
     run_matrix(models, benchmarks, conds, epochs=3, limit=..., results_dir=...).
@@ -225,11 +259,15 @@ def run_matrix(models, conds, session=None, *, results_dir=None, order_seed=0, s
     else:
         if session is None or epochs is not None:
             raise TypeError("run_matrix(models, conds, session): one epoch per session, no epochs argument")
+        loose = [instance_id(c) for c in conds if not all(k in c for k in MATRIX_KEYS)]
+        if loose:
+            raise ValueError(f"main-run conditions need {MATRIX_KEYS} (build them with utils.matrix, "
+                             f"not experiment.conditions): {loose[:5]}")
         _check_limit(limit, {b for c in conds for b in c["benchmarks"]}, base)
         todo = []
-        for m, cells in _session_cells(models, conds, session).items():
+        for m, cells in _session_cells(models, conds, session, include_gated).items():
             ordered = cell_order(cells, order_seed, m, session)
-            mplan = []
+            mplan, rows = [], []
             for pos, (_, b, c) in enumerate(ordered, 1):
                 cid = instance_id(c)
                 log_dir = base / m / b / cid / f"session-{session}"
@@ -245,9 +283,11 @@ def run_matrix(models, conds, session=None, *, results_dir=None, order_seed=0, s
                 cmd += ["--max-connections", str(max_connections)] if max_connections else []
                 want = {"condition_sha": sha, "model_key": m, "session": session, "limit": limit}
                 mplan.append(((m, b, c), log_dir, cmd, lambda d=log_dir, w=want, n=items: _complete(d, w, n)))
+                rows.append({"run_order": pos, "benchmark": b, "condition_instance_id": cid,
+                             "condition_sha": sha, "items": items})
             done = [check() for *_, check in mplan]
             if not dry_run and mplan:
-                _write_order(base, m, session, order_seed, ordered, done)
+                _write_order(base, m, session, order_seed, rows, done, limit)
             todo += [p for p, d in zip(mplan, done) if not d]
         tag = f"session-{session}"
     print(f"{tag}: {len(todo)} cells to run")
