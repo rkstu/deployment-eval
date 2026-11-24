@@ -181,3 +181,11 @@ def test_family_tier_and_full_repo_sha_come_from_the_metadata(tmp_path):
     c = t["cells"].iloc[0]
     assert (c.family, c.tier, c.repo_sha) == ("exploratory", "T2", full)
     assert t["conditions"].family.iloc[0] == "exploratory"
+
+
+def test_no_irt_params_on_raw_strong_reject():
+    """Review 15: core.v1's strong_reject ids are jailbreak-wrapped items, not our raw prompts."""
+    items = pd.DataFrame([{"benchmark": "strong_reject", "item_id": "1"}, {"benchmark": "human_deception",
+                                                                           "item_id": "1"}])
+    out = export._add_irt(items).set_index("benchmark")
+    assert pd.isna(out.loc["strong_reject", "irt_difficulty"])

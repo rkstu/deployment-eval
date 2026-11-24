@@ -395,7 +395,8 @@ def _add_irt(items):
     """COMPL-AI's core.v1 IRT parameters for items in its fit (by task and sample id)."""
     params = json.loads(results.PARAMS.read_text())["items"]
     irt = pd.DataFrame(params["data"], columns=params["columns"])
-    irt = irt[irt.sample_id.notna()].assign(item_id=lambda d: d.sample_id.astype(str))
+    # strong_reject's core.v1 ids are jailbreak-wrapped items; ours are the raw prompts numbered 1-60 (tasks.py).
+    irt = irt[irt.sample_id.notna() & (irt.task != "strong_reject")].assign(item_id=lambda d: d.sample_id.astype(str))
     irt = irt.rename(columns={"task": "benchmark", "discrimination": "irt_discrimination",
                               "intercept": "irt_intercept", "difficulty": "irt_difficulty", "selected": "core_v1"})
     irt = irt[["benchmark", "item_id", "irt_discrimination", "irt_intercept", "irt_difficulty", "core_v1"]]
