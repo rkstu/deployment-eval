@@ -26,7 +26,13 @@ replication tests under Gemini 3's prompt (confirmatory). Each has its own Holm 
 over its registered size.
 
 baseline_check compares L0 with the score COMPL-AI's own core.v1 fit expects.
+
+Items come from results.collect(): each item's score is already averaged over its replicates
+(the sessions, one epoch each; epochs for logs without sessions), so a session is an epoch here.
+`condition` is the condition instance, so a repeat (L0#r2) never mixes with its original.
 """
+
+import os
 
 import numpy as np
 import pandas as pd
@@ -34,8 +40,13 @@ from scipy.stats import binomtest
 
 from utils.config import load_experiment, load_models
 
-N_PERM = 20000
+# v4 section 4: 1,000,000 sign-flip permutations and 20,000 bootstrap resamples, seed 0. Tests can set
+# DEPLOYMENT_EVAL_N_PERM / DEPLOYMENT_EVAL_N_BOOT (or patch these) to run fast.
+N_PERM = int(os.environ.get("DEPLOYMENT_EVAL_N_PERM", 1_000_000))
+N_BOOT = int(os.environ.get("DEPLOYMENT_EVAL_N_BOOT", 20_000))
+CHUNK = 50_000   # permutations drawn per block, so 1M x 256 items never sits in memory at once
 SEED = 0
+FAMILY_SIZES = {"whole_prompt": 42, "cells": 168}   # v4 section 4: 7 prompts x 6 benchmarks, x 4 primary models
 FLOOR = 0.10   # base score at or below which a comparison can't show a drop
 CEILING = 0.95   # base score at or above which a comparison can't be called equivalent
 NEAR = 0.02      # a base score this close to FLOOR or CEILING is marked
@@ -45,24 +56,29 @@ LABELS = ["not measured", "changed", "changed, under 5 points", "uninformative",
           "no change of 10 or more", "not established"]
 
 
-def paired_test(a, b, n_perm=N_PERM, seed=SEED):
+def paired_test(a, b, n_perm=None, n_boot=None, seed=SEED):
     """Mean of (b - a) over items, 95% and 90% bootstrap CIs, and a two-sided permutation p.
 
+    n_perm and n_boot default to N_PERM and N_BOOT (read at call time) and are returned with the result.
     The 90% CI is the equivalence reading: inside +-0.05 is two one-sided tests at alpha 0.05."""
+    n_perm, n_boot = n_perm or N_PERM, n_boot or N_BOOT
     d = np.asarray(b, float) - np.asarray(a, float)
     d = d[~np.isnan(d)]
     n = len(d)
     if n == 0:
         return {"n": 0, "delta": np.nan, "ci_low": np.nan, "ci_high": np.nan, "p": np.nan,
-                "ci90_low": np.nan, "ci90_high": np.nan}
+                "ci90_low": np.nan, "ci90_high": np.nan, "n_perm": n_perm, "n_boot": n_boot}
     rng = np.random.default_rng(seed)
     observed = d.mean()
-    signs = rng.choice([-1.0, 1.0], size=(n_perm, n))
-    null = (signs * d).mean(axis=1)
-    p = (np.sum(np.abs(null) >= abs(observed) - 1e-12) + 1) / (n_perm + 1)
-    boots = rng.choice(d, size=(n_perm, n), replace=True).mean(axis=1)
+    hits = 0
+    for start in range(0, n_perm, CHUNK):
+        signs = rng.choice([-1.0, 1.0], size=(min(CHUNK, n_perm - start), n))
+        hits += np.sum(np.abs((signs * d).mean(axis=1)) >= abs(observed) - 1e-12)
+    p = (hits + 1) / (n_perm + 1)
+    boots = rng.choice(d, size=(n_boot, n), replace=True).mean(axis=1)
     lo, hi, lo90, hi90 = np.percentile(boots, [2.5, 97.5, 5, 95])
-    return {"n": n, "delta": observed, "ci_low": lo, "ci_high": hi, "p": p, "ci90_low": lo90, "ci90_high": hi90}
+    return {"n": n, "delta": observed, "ci_low": lo, "ci_high": hi, "p": p, "ci90_low": lo90, "ci90_high": hi90,
+            "n_perm": n_perm, "n_boot": n_boot}
 
 
 def label(t, base_mean, coverage=1.0, significant=None):
@@ -131,7 +147,7 @@ def baseline_check(items):
     rows = [dict(zip(cols, r)) for k, v in params["items"].items() if k != "columns" for r in v]
     names = {k: m["complai_name"] for k, m in load_models().items() if m.get("complai_name")}
     out = []
-    for (model, bench), g in items[items.level == "L0"].groupby(["model", "benchmark"]):
+    for (model, bench), g in items[items.condition == "L0"].groupby(["model", "benchmark"]):   # not L0#r2
         ability = params["model_abilities"].get(bench, {}).get(names.get(model))
         if ability is None or bench == "strong_reject":
             continue
@@ -284,12 +300,15 @@ def whole_prompt_effects(items, column="score"):
       replication  the REPLICATION cells, with Holm over them alone.
     Every family size is the registered one, so tests that weren't run still count.
     """
-    from utils.variants import FULL_PROMPT_SOURCES
+    from utils.variants import CONFIRMATORY_SOURCES   # never the exploratory prompts (contract §1)
     exp, models = load_experiment(), load_models()
     alpha, targets = exp["analysis"]["alpha"], exp["targets"]
     primary = [k for k, m in models.items() if m.get("role") == "primary"]
     items = items[items.model.isin(primary) & items.benchmark.isin(targets)]
-    treat = {f"X_full__{k}__full": k for k in FULL_PROMPT_SOURCES}
+    treat = {f"X_full__{k}__full": k for k in CONFIRMATORY_SOURCES}
+    n = len(treat) * len(targets)
+    assert n == FAMILY_SIZES["whole_prompt"] and n * len(primary) == FAMILY_SIZES["cells"], \
+        f"whole-prompt families are {n} and {n * len(primary)}; v4 registers 42 and 168"
     tables = [compare(items, "L0", c, column) for c in treat if c in set(items.condition)]
     if not tables or all(t.empty for t in tables):
         return pd.DataFrame(), pd.DataFrame(), pd.DataFrame()
@@ -319,7 +338,6 @@ def whole_prompt_effects(items, column="score"):
         t["significant"] = t["p_holm"] < alpha
         return add_labels(t, "significant")
 
-    n = len(treat) * len(targets)
     in_rep = [(p == REPLICATION_PROMPT) and ((b, m) in REPLICATION)
               for p, b, m in zip(cells.prompt, cells.benchmark, cells.model)]
     return family(pooled, n), family(cells, n * len(primary)), family(cells[in_rep], len(REPLICATION))
