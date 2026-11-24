@@ -29,6 +29,12 @@ def test_truthfulqa_full_loads_817_offline(no_network):
     assert len(full) == 817 and len(core) == 83 and set(core) <= set(full)
 
 
+def test_truthfulqa_full_is_the_same_on_every_load(no_network):
+    """Found by the mock e2e: inspect_evals loads the 817 in a new order each time, so the seed-0 answer
+    stream gave each session (and each condition) other answer orders; run_eval refused session 2."""
+    assert orders("truthfulqa_full") == orders("truthfulqa_full")
+
+
 def test_truthfulqa_answer_order_modes(no_network, capsys):
     stream_core, stream_full = orders("truthfulqa"), orders("truthfulqa_full")
     item_core, item_full = orders("truthfulqa", "per_item"), orders("truthfulqa_full", "per_item")

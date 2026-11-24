@@ -68,6 +68,10 @@ def load_task(benchmark, task_args, limit=None):
         _pair_with_hijacking(task, limit or HIJACK_UTILITY_ITEMS)
     elif benchmark in FULL_DATASET:
         _number_samples(task)
+        if base == "truthfulqa":   # inspect_evals loads the 817 in a new random order each time; the
+            # seed-0 answer stream (_fix_choice_order) depends on the order. core.v1's 83 come back fixed.
+            task.dataset = MemoryDataset(sorted(task.dataset, key=lambda s: str(s.id)), name=task.dataset.name,
+                                         location=task.dataset.location)
     elif benchmark not in EXTRA_TASKS:
         selected = read_eval_subset(Path(SUBSET_PATH))
         apply_eval_subset([benchmark], [task], {benchmark: selected[benchmark]})
