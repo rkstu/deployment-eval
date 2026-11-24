@@ -578,13 +578,14 @@ def collect_export(e):
         extra = ""
         if t and public:
             leaked = t["conditions"].text.notna().sum() + t["lines"].text.notna().sum()
-            homes = sum(t[n][c].astype(str).str.contains("/Users/").sum() for n in ("replies", "calls")
-                        for c in t[n].columns if "error" in c)
+            homes = sum(t[n][c].astype(str).str.contains(r"/(?:Users|home)/(?!<user>)").sum()
+                        for n in ("replies", "calls") for c in t[n].columns if "error" in c)
             ok = ok and leaked == 0 and homes == 0 and not (dest / "logs").exists()
             extra = f"; prompt texts kept {leaked}, home paths in errors {homes}, raw logs {(dest / 'logs').exists()}"
         if t and not public:
-            up = t["calls"].upstream_id.notna().mean()
-            ok = ok and up > 0.99
+            with_id = t["calls"][t["calls"].openrouter_gen_id.notna()]   # errored calls have no response
+            up = with_id.upstream_id.notna().mean()
+            ok = ok and up == 1.0
             skipped = json.loads(t["builds"].skipped_logs.iloc[0])
             ok = ok and len(skipped["sandbox"]) > 0 and not t["cells"].log_path.str.contains("try/").any()
             fam = t["conditions"].set_index("condition_instance_id").family.to_dict()
@@ -592,7 +593,7 @@ def collect_export(e):
             extra = (f"; skipped {counts}; family of X_full__gemini3__full {fam.get('X_full__gemini3__full')}, "
                      f"of the behaviour plant {fam.get('P__helpful_assistant__claim_human')}; "
                      f"{len(t['cells'])} cells, {len(t['replies'])} replies, {len(t['calls'])} calls, "
-                     f"upstream_id filled {up:.0%}, probes {len(t['probes'])}, "
+                     f"upstream_id on {up:.0%} of {len(with_id)} calls with a gen id, probes {len(t['probes'])}, "
                      f"reply statuses {t['replies'].reply_status.value_counts().to_dict()}, "
                      f"score statuses {t['scores'].score_status.value_counts().to_dict()}")
         step(f"export {'--public' if public else 'private'} + check", ok and not problems,
