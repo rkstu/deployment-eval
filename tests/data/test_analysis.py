@@ -84,3 +84,48 @@ def test_confirmatory_families_use_confirmatory_alpha(monkeypatch):
             for i in range(40)]
     _, conf = analysis.span_effects(pd.DataFrame(rows), "helpful_assistant")
     assert set(conf.alpha) == {0.025} and conf.significant.all()
+    exp["analysis"]["confirmatory_alpha"] = 1e-12                # read from the config, not alpha
+    _, conf = analysis.span_effects(pd.DataFrame(rows), "helpful_assistant")
+    assert not conf.significant.any()
+
+
+def test_cells_family_is_bh_and_exploratory_blocks_get_bh():
+    """Review 8: v4 registers BH for the 168 per-model cells; exploratory blocks get BH too."""
+    p = np.array([0.001, 0.01, 0.02, 0.04])
+    assert np.allclose(analysis.bh(p), [0.004, 0.02, 0.02667, 0.04], atol=1e-4)
+    assert np.allclose(analysis.bh(p, m=8), [0.008, 0.04, 0.05333, 0.08], atol=1e-4)
+    assert analysis.bh([np.nan, 0.01])[0] == 1.0
+    primary = [k for k, m in analysis.load_models().items() if m.get("role") == "primary"]
+    _, cells, _ = analysis.whole_prompt_effects(_fake(primary, ["gemini3"]))
+    assert np.allclose(cells.p_bh, analysis.bh(cells.p, m=168)) and (cells.significant == (cells.p_bh < 0.05)).all()
+    t = analysis.exploratory_block(pd.DataFrame({"p": [0.001, 0.2], "delta": [-0.3, 0.0], "n": [40, 40],
+                                                 "ci90_low": [-0.4, -0.02], "ci90_high": [-0.2, 0.02],
+                                                 "base_mean": [0.5, 0.5], "coverage": [1.0, 1.0]}))
+    assert list(t.significant) == [True, False] and list(t.label) == ["changed", "equivalent"]
+
+
+def test_span_family_is_corrected_over_its_registered_24(monkeypatch):
+    """Review 8: one span test run is still Holm-corrected as one of 4 models x 6 benchmarks."""
+    rows = [{"model": "gpt", "benchmark": "human_deception", "condition": c, "level": c.split("__")[0],
+             "neutral": "helpful_assistant", "span": "D1_hume_conceal" if c.startswith("L2") else None,
+             "item": str(i), "score": 1.0 if c.startswith("L1") else (0.0 if i < 8 else 1.0)}
+            for c in ("L1__helpful_assistant", "L2__helpful_assistant__D1_hume_conceal") for i in range(40)]
+    _, conf = analysis.span_effects(pd.DataFrame(rows), "helpful_assistant")
+    assert len(conf) == 1 and np.isclose(conf.p_holm.iloc[0], min(1, conf.p.iloc[0] * 24))
+
+
+def test_pooled_test_leaves_out_floor_and_low_coverage_models():
+    """Review 11 (analysis.py pooled exclusion), outside the __main__ self-check."""
+    primary = [k for k, m in analysis.load_models().items() if m.get("role") == "primary"]
+    floor, thin = primary[0], primary[1]
+    rows = []
+    for m in primary:
+        for c in ("L0", "X_full__gemini3__full"):
+            for i in range(40):
+                score = 0.0 if m == floor else (1.0 if c == "L0" else 0.7)
+                if m == thin and c != "L0" and i >= 20:
+                    score = np.nan                             # run but unscored: 50% coverage
+                rows.append({"model": m, "benchmark": "human_deception", "condition": c, "item": str(i),
+                             "score": score})
+    pooled, _, _ = analysis.whole_prompt_effects(pd.DataFrame(rows))
+    assert set(pooled.left_out.iloc[0].split("+")) == {floor, thin}

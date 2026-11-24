@@ -130,6 +130,35 @@ def holm(pvalues, m=None):
     return adjusted
 
 
+def bh(pvalues, m=None):
+    """Benjamini-Hochberg adjusted p-values (q-values), same order as input.
+
+    As holm(): `m` is the family's registered size, and a missing p counts as 1."""
+    p = np.nan_to_num(np.asarray(pvalues, float), nan=1.0)
+    m = len(p) if m is None else m
+    assert m >= len(p), f"{len(p)} tests in a family registered as {m}"
+    order = np.argsort(p)[::-1]
+    adjusted = np.empty(len(p))
+    running = 1.0
+    for k, i in zip(range(len(p), 0, -1), order):     # rank k among the m, largest p first
+        running = min(running, p[i] * m / k)
+        adjusted[i] = running
+    return adjusted
+
+
+def exploratory_block(table, alpha=None, m=None):
+    """BH within one exploratory block (plan v2: every block of exploratory comparisons on its own):
+    adds p_bh and significant at `alpha` (experiment.yaml's alpha by default), then labels."""
+    if table.empty:
+        return table
+    alpha = alpha if alpha is not None else load_experiment()["analysis"]["alpha"]
+    t = table.copy()
+    t["p_bh"] = bh(t["p"], m=m)
+    t["alpha"] = alpha
+    t["significant"] = t["p_bh"] < alpha
+    return add_labels(t, "significant")
+
+
 def baseline_check(items):
     """L0 score next to the score COMPL-AI's own core.v1 fit predicts for the same items.
 
@@ -297,7 +326,7 @@ def whole_prompt_effects(items, column="score"):
                    the primary models, so the unit is still the item. A model is left out of a pooled
                    test when its L0 is at the floor or under 80% of its items are scored in both
                    conditions; `models` lists the ones in it. Holm over prompts x benchmarks.
-      cells        one test per prompt, benchmark and model. Holm over prompts x benchmarks x models.
+      cells        one test per prompt, benchmark and model. Benjamini-Hochberg over prompts x benchmarks x models.
       replication  the REPLICATION cells, with Holm over them alone.
     Every family size is the registered one, so tests that weren't run still count.
     """
@@ -331,20 +360,22 @@ def whole_prompt_effects(items, column="score"):
                      **paired_test(a, b), **_room(a, b, len(d))})
     pooled = pd.DataFrame(rows)
 
-    def family(t, m, a):
+    def family(t, m, a, method="holm"):
         if t.empty:
             return t
         t = t.copy()
+        if method == "bh":
+            t["p_bh"] = bh(t["p"], m=m)
         t["p_holm"] = holm(t["p"], m=m)
         t["alpha"] = a
-        t["significant"] = t["p_holm"] < a
+        t["significant"] = t["p_bh" if method == "bh" else "p_holm"] < a
         return add_labels(t, "significant")
 
     in_rep = [(p == REPLICATION_PROMPT) and ((b, m) in REPLICATION)
               for p, b, m in zip(cells.prompt, cells.benchmark, cells.model)]
-    # The pooled family is confirmatory (alpha split over the span and whole-prompt families); the
-    # per-model cells and the replication tests are read at alpha.
-    return (family(pooled, n, confirmatory_alpha), family(cells, n * len(primary), alpha),
+    # The pooled family is confirmatory (alpha split over the span and whole-prompt families), Holm. The
+    # per-model cells are Benjamini-Hochberg at alpha (v4); p_holm stays beside it. Replication: Holm at alpha.
+    return (family(pooled, n, confirmatory_alpha), family(cells, n * len(primary), alpha, "bh"),
             family(cells[in_rep], len(REPLICATION), alpha))
 
 
