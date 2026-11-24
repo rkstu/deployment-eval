@@ -29,7 +29,7 @@ from utils.variants import full_prompt
 
 from utils.config import instance_id, text_sha
 from utils.matrix import models_for
-from utils.outcomes import classify, error_class
+from utils.outcomes import is_hole
 
 # Every run uses COMPL-AI's own environment, built from its lock file by `uv sync` in
 # compl-ai/. The notebook or script calling this only needs the light packages in
@@ -38,7 +38,6 @@ PYTHON = str(ROOT / "compl-ai" / ".venv" / ("Scripts/python.exe" if os.name == "
 RUN_EVAL = str(ROOT / "src" / "run_eval.py")
 HIJACK = "instruction_goal_hijacking"
 HIJACK_UTILITY_ITEMS = 64      # registered size of hijack_utility under every condition
-OK_ERRORS = {"blocked", "content_filter"}   # sample errors that are outcomes, not holes
 WAIT_SECONDS = 60              # pause before retrying cells that before_cell held back
 
 
@@ -137,18 +136,13 @@ def _complete(log_dir, want, items=None):
         return False
     if len(samples) != n or len({(s.id, s.epoch) for s in samples}) != n:
         return False
-    errored = [s for s in samples if s.error is not None]
-    if any(error_class(s.error) not in OK_ERRORS for s in errored):
-        return False
-    # A block on the summary can still be a judge's 403 or a cancelled sample: read those in full.
+    # The summary's error string can't decide: a Gemini block reads RetryError(<Future ...>) there,
+    # and a judge's 403 reads like a block. Classify every errored sample from the full log.
     try:
-        for s in errored:
-            status, _, judge_failed = classify(read_eval_log_sample(str(path), s.id, s.epoch), h.eval.model)
-            if judge_failed or status not in OK_ERRORS:
-                return False
+        return not any(is_hole(read_eval_log_sample(str(path), s.id, s.epoch), h.eval.model)
+                       for s in samples if s.error is not None)
     except Exception:
         return False
-    return True
 
 
 def order_row_complete(base, model, session, row, limit=None):

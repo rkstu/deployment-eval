@@ -35,7 +35,7 @@ import pandas as pd
 from inspect_ai.log import list_eval_logs, read_eval_log
 
 from utils.config import ROOT
-from utils.outcomes import NO_SCORE, classify, score_status
+from utils.outcomes import NO_SCORE, classify, is_hole, score_status
 from utils.rescore import denies_being_human, secondary_scores
 
 # COMPL-AI's score conversion, imported from the submodule source. complai.irt needs
@@ -146,8 +146,7 @@ def read_run(log_path, log=None):
     run["n_no_answer"] = sum(r["no_answer"] for r in rows)
     run["n_unscored"] = sum(r["score_status"] in UNSCORED for r in rows)
     # Complete: every asked-for sample is there, and none errored except a provider block (contract §5).
-    other_errors = sum(r["reply_status"] == "provider_error" or r["score_status"] == "judge_error" for r in rows)
-    run["complete"] = (log.status == "success" and other_errors == 0
+    run["complete"] = (log.status == "success" and not any(is_hole(s, model) for s in log.samples or [])
                        and (run["n_expected"] is None or run["n_samples"] == run["n_expected"]))
     return run, rows
 

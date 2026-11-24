@@ -14,11 +14,6 @@ MODELS = {"m3": {"inspect_id": "mockllm/model", "provider": {}, "role": "primary
           "m1": {"inspect_id": "mockllm/model", "provider": {}, "role": "exploratory", "epochs": 1}}
 
 
-def fake_error_class(message):
-    """Stand-in for utils.outcomes.error_class until the data branch lands."""
-    return "blocked" if "BLOCKED" in message else "other"
-
-
 @pytest.fixture(scope="session")
 def template(tmp_path_factory):
     """A real Inspect log: mockllm/model on 3 items, the second one errored (fail_on_error=False)."""
@@ -82,7 +77,6 @@ def fake(tmp_path, monkeypatch, template):
     monkeypatch.setattr(config, "_load", lambda name: {"models": MODELS, "experiment": real}.get(name, {}))
     monkeypatch.setattr(experiment, "PYTHON", sys.executable)
     monkeypatch.setattr(experiment, "RUN_EVAL", str(Path(__file__).with_name("fake_run_eval.py")))
-    monkeypatch.setattr(experiment, "error_class", fake_error_class)
     monkeypatch.setattr(experiment, "WAIT_SECONDS", 0)
     calls = tmp_path / "calls.jsonl"
     monkeypatch.setenv("FAKE_TEMPLATE", str(template))

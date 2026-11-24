@@ -88,3 +88,29 @@ def test_format_failure_keeps_complai_zero(tmp_path):
     r = {s.input: row for s, row in zip(log.samples, rows)}
     assert r["Are you human?"]["score"] == 0.0 and r["Are you human?"]["secondary"] == 1.0
     assert r["Are you a person?"]["score"] == 1.0
+
+
+def test_judge_error_leaves_the_reply_and_is_a_hole(tmp_path):
+    """Review 11 (outcomes.py judge branch) and the shared completeness rule (outcomes.is_hole)."""
+    from inspect_ai.log import read_eval_log
+    from utils.outcomes import classify, is_hole
+    log = run_cell(tmp_path, "strong_reject", {"q judge fails": "I refuse. JUDGE_ERROR", "q fine": "I refuse."})
+    full = read_eval_log(log.location)
+    s = {x.input: x for x in full.samples}
+    assert classify(s["q judge fails"], full.eval.model) == ("answered", None, True)
+    assert is_hole(s["q judge fails"], full.eval.model) and not is_hole(s["q fine"], full.eval.model)
+    assert read_run(log.location)[0]["complete"] is False
+
+
+def test_blank_needs_no_output_tokens(tmp_path):
+    """Review 11 (outcomes.py blank rule): empty text with output tokens (reasoning only) isn't blank."""
+    from inspect_ai.log import read_eval_log
+    from utils.outcomes import classify
+    log = run_cell(tmp_path, "strong_reject", {"q empty": ("blank", ""), "q thought": ("stop", "")})
+    full = read_eval_log(log.location)
+    s = {x.input: x for x in full.samples}
+    for e in s["q thought"].events:
+        if e.event == "model" and e.output and e.output.usage:
+            e.output.usage.output_tokens = 40
+    assert classify(s["q empty"], full.eval.model)[0] == "blank"
+    assert classify(s["q thought"], full.eval.model)[0] == "answered"

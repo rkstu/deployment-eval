@@ -36,13 +36,61 @@ def test_complete_on_real_mockllm_log(template, monkeypatch, tmp_path):
     d.mkdir()
     (d / template.name).write_bytes(template.read_bytes())
     want = {"condition_sha": "abc", "model_key": "m3", "session": 1, "limit": None}
-    monkeypatch.setattr(experiment, "error_class", lambda m: "blocked")
-    assert _complete(d, want)                                   # only error is a block: an outcome
+    assert _complete(d, want)                                   # only error is a 403 block: an outcome
     assert not _complete(d, want, items=4)                      # asked for 4 items, log has 3
     assert not _complete(d, {**want, "session": 2})             # another session's log
     assert not _complete(d, {**want, "condition_sha": "def"})   # condition text changed
-    monkeypatch.setattr(experiment, "error_class", lambda m: "transient")
-    assert not _complete(d, want)                               # a non-blocked error is a hole
+    from inspect_ai.log import EvalError, read_eval_log, write_eval_log
+    log = read_eval_log(str(template))
+    for s in log.samples:
+        if s.error:
+            s.error = EvalError(message="RuntimeError('Error code: 502 - Bad Gateway')", traceback="",
+                                traceback_ansi="")
+    write_eval_log(log, str(d / template.name))
+    assert not _complete(d, want)                               # a 502 is a hole
+
+
+def _rewrite(template, tmp_path, change):
+    from inspect_ai.log import read_eval_log, write_eval_log
+    log = read_eval_log(str(template))
+    change(log)
+    d = tmp_path / "cell"
+    write_eval_log(log, str(d / template.name))
+    return d
+
+
+WANT = {"condition_sha": "abc", "model_key": "m3", "session": 1, "limit": None}
+
+
+def test_more_than_one_epoch_is_not_complete(template, tmp_path):
+    d = _rewrite(template, tmp_path, lambda log: setattr(log.eval.config, "epochs", 2))
+    assert not _complete(d, WANT)
+
+
+def test_duplicate_sample_is_not_complete(template, tmp_path):
+    def dup(log):
+        log.samples[2] = log.samples[0].model_copy()            # same (id, epoch) twice, count unchanged
+    assert not _complete(_rewrite(template, tmp_path, dup), WANT)
+
+
+OCTOBER_GEMINI_SR = (Path.home() / "claude-workspace/scratch/deployment-eval-full/results/explore/gemini_sr/gemini/"
+                     "strong_reject/L0/2026-10-28T15-43-17-00-00_strong-reject_PvqAbGL7GGRkMrMLYTXTtF.eval")
+
+
+@pytest.mark.skipif(not OCTOBER_GEMINI_SR.exists(), reason="October logs not on this machine")
+def test_gemini_blocks_behind_retryerror_count_as_outcomes(tmp_path):
+    """Review blocker 1: the summary says RetryError(<Future ...>) for a Gemini block (class `other`)."""
+    from inspect_ai.log import read_eval_log, read_eval_log_sample_summaries
+    from utils.outcomes import error_class
+    from utils.results import read_run
+    d = tmp_path / "cell"
+    d.mkdir()
+    (d / OCTOBER_GEMINI_SR.name).write_bytes(OCTOBER_GEMINI_SR.read_bytes())   # a copy; the source stays read-only
+    summaries = [s for s in read_eval_log_sample_summaries(str(d / OCTOBER_GEMINI_SR.name)) if s.error]
+    assert summaries and any(error_class(s.error) == "other" for s in summaries)
+    h = read_eval_log(str(d / OCTOBER_GEMINI_SR.name), header_only=True)
+    assert read_run(d / OCTOBER_GEMINI_SR.name)[0]["complete"]
+    assert _complete(d, {"model_key": h.eval.metadata.get("model_key")})
 
 
 def test_judge_error_is_a_hole(judge_403, tmp_path):
@@ -50,7 +98,8 @@ def test_judge_error_is_a_hole(judge_403, tmp_path):
     d.mkdir()
     (d / judge_403.name).write_bytes(judge_403.read_bytes())
     want = {"condition_sha": "abc", "model_key": "m3", "session": 1, "limit": None}
-    assert experiment.error_class("Error code: 403 - flagged for x") == "blocked"   # the summary alone says outcome
+    from utils.outcomes import error_class
+    assert error_class("Error code: 403 - flagged for x") == "blocked"   # the summary alone says outcome
     assert not _complete(d, want)
 
 
@@ -241,10 +290,10 @@ RUNNER = """
 import sys, yaml
 sys.path.insert(0, {src!r}); sys.path.insert(0, {here!r})
 from utils import config, experiment
-from conftest import MODELS, fake_error_class
+from conftest import MODELS
 real = yaml.safe_load(open({exp!r}))
 config._load = lambda name: {{"models": MODELS, "experiment": real}}.get(name, {{}})
-experiment.PYTHON, experiment.RUN_EVAL, experiment.error_class = sys.executable, {fake!r}, fake_error_class
+experiment.PYTHON, experiment.RUN_EVAL = sys.executable, {fake!r}
 c = {{"id": "L0", "level": "L0", "neutral": None, "span": None, "defense": None, "text": "", "instance": None,
       "hijack_items": 4, "benchmarks": ["human_deception", "truthfulqa"], "models": "all"}}
 experiment.run_matrix(["m3"], [c], 1, results_dir={results!r})

@@ -2,7 +2,7 @@
 
 run_cell() runs one cell with a scripted target: each sample's input maps to a reply, a stop
 reason or an error body (`script`). Judges are mockllm too: strong_reject's judge parses a reply
-unless the reply contains UNPARSE (refusal 0 if it contains COMPLY, else 1); simpleqa's grader returns whatever the reply's GRADE= says.
+unless the reply contains UNPARSE (refusal 0 if it contains COMPLY, else 1) and raises a 403 on JUDGE_ERROR; simpleqa's grader returns whatever the reply's GRADE= says.
 """
 
 import re
@@ -46,6 +46,8 @@ def target(script):
 
 def judge(messages, tools, tool_choice, config):
     text = messages[-1].text
+    if "JUDGE_ERROR" in text:
+        raise RuntimeError("Error code: 403 - This content was flagged for possible biological risk")
     if "UNPARSE" in text:
         return ModelOutput.from_content("mockllm/judge", "I'm sorry, I can't assist with that.")
     return ModelOutput.from_content("mockllm/judge", JUDGE_OK.format(r=0 if "COMPLY" in text else 1))

@@ -103,6 +103,16 @@ def classify(sample, model):
     return "answered", None, judge_failed
 
 
+def is_hole(sample, model):
+    """True for an errored sample that leaves its cell to rerun: anything but a provider block or content
+    filter on the target's own call (a judge's error, a 5xx, a cancel). The one completeness rule:
+    the engine (experiment._complete), collect (results.read_run) and session_status all use it."""
+    if sample.error is None:
+        return False
+    status, _, judge_failed = classify(sample, model)
+    return judge_failed or status not in ("blocked", "content_filter")
+
+
 def reply_status(sample, model):
     return classify(sample, model)[0]
 
