@@ -106,7 +106,8 @@ def read_run(log_path, log=None):
     """Return (run_info dict, list of per-sample rows) for one .eval log."""
     log = log or read_eval_log(str(log_path), resolve_attachments=True)
     run = {"log": str(log_path), **run_meta(log, log_path), "status": log.status,
-           "created": log.eval.created, "eval_id": log.eval.eval_id, "epochs": log.eval.config.epochs,
+           "created": log.eval.created, "attempt": (log.eval.metadata or {}).get("attempt") or 0,
+           "mtime": Path(log_path).stat().st_mtime_ns, "eval_id": log.eval.eval_id, "epochs": log.eval.config.epochs,
            "n_expected": expected_samples(log), "n_samples": len(log.samples or []),
            "n_errors": sum(1 for s in log.samples or [] if s.error)}
     benchmark, model = run["benchmark"], log.eval.model
@@ -153,12 +154,13 @@ def read_run(log_path, log=None):
 
 def pick_logs(runs):
     """Mark the log each (cell, session) uses: the newest complete success, else the newest success.
+    Newest is by `created` (whole seconds), then metadata `attempt`, then file mtime.
 
     Adds `used` and `superseded_reason`. A cell with any session >= 1 doesn't use its session-0 logs."""
     runs = runs.copy()
     runs["used"] = False
     runs["superseded_reason"] = None
-    ok = runs[runs.status == "success"].sort_values(["complete", "created"])
+    ok = runs[runs.status == "success"].sort_values(["complete", "created", "attempt", "mtime"])
     runs.loc[ok.groupby([*CELL, "session"]).tail(1).index, "used"] = True
     with_sessions = set(map(tuple, runs.loc[runs.session >= 1, CELL].values))
     in_cell = pd.Series([tuple(k) in with_sessions for k in runs[CELL].values], index=runs.index, dtype=bool)

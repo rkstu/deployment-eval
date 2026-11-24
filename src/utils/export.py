@@ -331,7 +331,9 @@ def build_tables(results_dir, public=False):
     probes = pd.DataFrame({"probe_id": pc.cell_run_id, "cell_run_id": pc.cell_run_id, "session_id": pc.session_id,
                            "model_key": pc.model_key, "benchmark": pc.benchmark,
                            "date": pd.to_datetime(pc.created, utc=True).dt.date.astype(str)})
+    probes = probes.assign(n_scored=pd.Series(dtype="Int64"), mean_score=pd.Series(dtype=float))
     if len(probes):
+        probes = probes.drop(columns=["n_scored", "mean_score"])
         v4 = scores[scores.scorer_id == sid["v4_primary"]].merge(replies[["reply_id", "cell_run_id"]], on="reply_id")
         probes = probes.merge(v4.groupby("cell_run_id").value.agg(n_scored="count", mean_score="mean").reset_index(),
                               on="cell_run_id", how="left")
