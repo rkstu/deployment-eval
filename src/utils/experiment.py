@@ -45,6 +45,7 @@ STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
 
 
 MATRIX_KEYS = ("benchmarks", "hijack_items", "models")   # keys utils.matrix adds; the main run needs them
+TAG_KEYS = ("family", "tier", "hijack_items")              # passed to run_eval as --tags, kept in the log metadata
 
 
 def conditions(neutrals, spans=None, defenses=None, full_prompts=()):
@@ -286,6 +287,7 @@ def run_matrix(models, conds, session=None, *, results_dir=None, order_seed=0, s
                        "--session", str(session), "--expected-sha", sha, "--run-order", str(pos),
                        "--log-dir", str(log_dir)]
                 cmd += ["--instance", c["instance"]] if c.get("instance") else []
+                cmd += ["--tags", json.dumps({k: c.get(k) for k in TAG_KEYS}, sort_keys=True)]
                 cmd += ["--items", str(items)] if items else []
                 cmd += ["--limit", str(limit)] if limit else []
                 cmd += ["--manifest", str(manifest)] if manifest else []

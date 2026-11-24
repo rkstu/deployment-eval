@@ -236,7 +236,10 @@ def build_tables(results_dir, public=False):
             **{k: run[k] for k in run if k.startswith("n_") and k not in ("n_samples", "n_expected")},
             "max_connections": log.plan.config.max_connections, "max_tokens": log.plan.config.max_tokens,
             "text_sha256": sha256(text) if text else "", "condition_sha": meta.get("condition_sha"),
-            "manifest_sha": meta.get("manifest_sha"), "repo_sha": log.eval.revision.commit if log.eval.revision else None,
+            "manifest_sha": meta.get("manifest_sha"),
+            "repo_sha": meta.get("repo_sha") or (log.eval.revision.commit if log.eval.revision else None),
+            "family": (meta.get("tags") or {}).get("family", cond.get("family")),
+            "tier": (meta.get("tags") or {}).get("tier"),
             "inspect_version": (log.eval.packages or {}).get("inspect_ai"), "log_path": _rel(path, base),
             "log_sha256": sha256(raw), "log_bytes": len(raw)})
         del raw
@@ -319,12 +322,16 @@ def build_tables(results_dir, public=False):
             raise ValueError(f"condition instance {cid} has {len(shas)} different texts among the cells used")
         _, cond, meta, text = uses[-1]
         variant = cond.get("variant")
+        mine = cells[cells.condition_instance_id == cid]
+        # One condition can be confirmatory on the core benchmarks and exploratory on a full item set.
+        families = ";".join(sorted(set(mine.family.dropna()))) or None
+        hijack = sorted(set(mine.loc[mine.benchmark == "instruction_goal_hijacking", "n_expected"].dropna()))
         conditions.append({
             "condition_instance_id": cid, "condition_id": cond.get("id"), "instance": meta.get("instance", cond.get("instance")),
             "level": cond.get("level"), "neutral": cond.get("neutral"), "span": cond.get("span"),
             "defense": cond.get("defense"), "variant": variant,
             "prompt_key": variant.split("__")[0] if variant and cond.get("level") == "X_full" else None,
-            "family": cond.get("family"), "hijack_items": cond.get("hijack_items"),
+            "family": families, "hijack_items": int(hijack[-1]) if hijack else None,
             "repeat_of": cond.get("id") if meta.get("instance", cond.get("instance")) == "r2" else None,
             "text_sha256": sha256(text) if text else "", "chars": len(text), "n_cells": len(uses), "text": text})
     conditions = pd.DataFrame(conditions)

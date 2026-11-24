@@ -31,7 +31,8 @@ def l1_sha():
 def test_metadata_settings_and_trace(run_cli, tmp_path):
     out = tmp_path / "logs"
     r = run_cli("--model", "mock", "--benchmark", "human_deception", *L1, "--limit", 3, "--instance", "r2",
-                "--run-order", 5, "--attempt", 2, "--expected-sha", l1_sha(), "--log-dir", out)
+                "--run-order", 5, "--attempt", 2, "--expected-sha", l1_sha(), "--log-dir", out,
+                "--tags", '{"family": "exploratory", "tier": "T2", "hijack_items": 64}')
     assert r.returncode == 0, r.stdout + r.stderr
     log = only_log(out, resolve_attachments=True)
     md = log.eval.metadata
@@ -39,6 +40,7 @@ def test_metadata_settings_and_trace(run_cli, tmp_path):
     assert md["condition_instance_id"] == "L1__helpful_assistant#r2" and md["instance"] == "r2"
     assert (md["session"], md["items"], md["limit"], md["run_order"], md["attempt"]) == (0, 3, 3, 5, 2)
     assert md["condition_sha"] == l1_sha() and len(md["repo_sha"]) == 40 and md["manifest_sha"] is None
+    assert md["tags"] == {"family": "exploratory", "tier": "T2", "hijack_items": 64}   # review 9
     cfg = log.eval.config
     assert (cfg.log_model_api, cfg.log_realtime, cfg.log_buffer, cfg.fail_on_error, cfg.retry_on_error) == (
         True, True, 10, False, 3)

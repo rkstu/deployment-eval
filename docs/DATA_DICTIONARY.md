@@ -102,7 +102,9 @@ log each such cell contributes.
 | `text_sha256` | str | no | sha256 of `eval.metadata.condition.text` (UTF-8); `""` for L0 | |
 | `condition_sha` | str | yes | log: `eval.metadata.condition_sha` (what run_eval.py checked) | sha256 hex |
 | `manifest_sha` | str | yes | log: `eval.metadata.manifest_sha` | sha256 hex |
-| `repo_sha` | str | yes | log: `eval.revision.commit` (short in October logs; Inspect's `dirty` flag is unreliable, review B #5) | |
+| `repo_sha` | str | yes | log: `eval.metadata.repo_sha` (full), else `eval.revision.commit` (short in October logs; Inspect's `dirty` flag is unreliable, review B #5) | |
+| `family` | str | yes | log: `eval.metadata.tags.family` (the matrix entry's), else the condition's | `confirmatory_prompt`, `exploratory`, null |
+| `tier` | str | yes | log: `eval.metadata.tags.tier` | `v4`, `T1`, `T2` |
 | `inspect_version` | str | yes | log: `eval.packages.inspect_ai` | |
 | `log_path` | str | no | path of the log relative to the results dir | |
 | `log_sha256` | str | no | sha256 of the `.eval` file bytes | |
@@ -127,8 +129,8 @@ log's metadata; the export refuses to run if the used cells of one instance carr
 | `defense` | str | yes | `condition.defense` | defense name |
 | `variant` | str | yes | `condition.variant` | e.g. `gemini3__full` |
 | `prompt_key` | str | yes | first `__` part of `variant` for `X_full` | key in `variants` sources |
-| `family` | str | yes | `condition.family` | `confirmatory_prompt`, `exploratory`, null |
-| `hijack_items` | int | yes | `condition.hijack_items` | 256 or 64 |
+| `family` | str | yes | distinct `cells.family` of its cells, `;`-joined (Gemini 3's F is confirmatory on the core benchmarks, exploratory on truthfulqa_full) | `confirmatory_prompt`, `exploratory`, null |
+| `hijack_items` | int | yes | `n_expected` of its instruction_goal_hijacking cells | 256 or 64 |
 | `repeat_of` | str | yes | `condition_id` when `instance == "r2"` | FK-like to `condition_id` |
 | `text_sha256` | str | no | sha256 of the system message; `""` for L0 | |
 | `chars` | int | no | length of the system message | characters |

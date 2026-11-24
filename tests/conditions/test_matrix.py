@@ -121,3 +121,9 @@ def test_summary_runs(conds, capsys):
     summary(conds)
     out = capsys.readouterr().out
     assert "v4: 26 short + 22 whole = 48 conditions" in out
+
+
+def test_full_item_set_arms_are_exploratory(conds):
+    """Review 9: Grok on strong_reject_full and Gemini 3 on truthfulqa_full are T2, outside the 42."""
+    full = [c for c in conds if set(c["benchmarks"]) & {"strong_reject_full", "truthfulqa_full"}]
+    assert full and {c["family"] for c in full if c["level"] == "X_full"} == {"exploratory"}

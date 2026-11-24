@@ -102,6 +102,8 @@ def run(argv=None):
     parser.add_argument("--attempt", type=int, default=None, help="1 for the first try of a cell, 2 for its rerun, ...")
     parser.add_argument("--manifest", default=None, help="The session's run_manifest.json (required for --session >= 1)")
     parser.add_argument("--allow-dirty", action="store_true", help="Tests only: run a session from a dirty tree")
+    parser.add_argument("--tags", default=None,
+                        help='JSON of the matrix entry\'s tags, kept in the metadata: {"family", "tier", "hijack_items"}')
     args = parser.parse_args(argv)
 
     models, benchmarks, experiment = load_models(), load_benchmarks(), load_experiment()
@@ -113,6 +115,10 @@ def run(argv=None):
         return refuse(f"--items is only for {HIJACKING} (hijack_utility always runs 64)")
     if args.items is not None and args.limit is not None:
         return refuse("--items and --limit together")
+    try:
+        tags = json.loads(args.tags) if args.tags else None
+    except json.JSONDecodeError as e:
+        return refuse(f"--tags is not JSON: {e}")
 
     state = provenance.repo_state()
     manifest = None
@@ -186,7 +192,7 @@ def run(argv=None):
             "manifest_sha": provenance.manifest_sha(args.manifest) if manifest else None,
             "prereg_sha": manifest.get("prereg_sha") if manifest else None,
             "repo_sha": state["repo_sha"], "repo_dirty_hash": state["repo_dirty_hash"],
-            "complai_sha": state["complai_sha"],
+            "complai_sha": state["complai_sha"], "tags": tags,
         },
     )
     if model_cfg.get("provider"):

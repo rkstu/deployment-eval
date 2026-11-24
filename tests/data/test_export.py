@@ -156,3 +156,14 @@ def test_calls_get_upstream_id_from_the_generation_stats_cache(tree, tmp_path, m
     calls = export.build_tables(res)["calls"]
     assert set(calls.upstream_id) == {"chatcmpl-up1"} and set(calls.native_tokens_completion) == {7}
     assert calls.native_tokens_prompt.isna().all()
+
+
+def test_family_tier_and_full_repo_sha_come_from_the_metadata(tmp_path):
+    """Review 9 and 16: tags reach cells and conditions; repo_sha is the full one from run_eval."""
+    full = "f" * 40
+    run_cell(tmp_path, "human_deception", HD, session=1,
+             metadata={"tags": {"family": "exploratory", "tier": "T2", "hijack_items": 64}, "repo_sha": full})
+    t = export.build_tables(tmp_path)
+    c = t["cells"].iloc[0]
+    assert (c.family, c.tier, c.repo_sha) == ("exploratory", "T2", full)
+    assert t["conditions"].family.iloc[0] == "exploratory"

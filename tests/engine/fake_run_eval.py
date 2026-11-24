@@ -19,7 +19,7 @@ from inspect_ai.log import EvalError, read_eval_log, write_eval_log
 
 p = argparse.ArgumentParser()
 for flag in ("model", "benchmark", "condition", "neutral", "span", "defense", "variant", "log-dir",
-             "instance", "expected-sha", "manifest"):
+             "instance", "expected-sha", "manifest", "tags"):
     p.add_argument(f"--{flag}")
 for flag in ("epochs", "limit", "max-connections", "session", "items", "run-order", "attempt"):
     p.add_argument(f"--{flag}", type=int)

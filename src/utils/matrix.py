@@ -114,10 +114,10 @@ def main_run_conditions():
            _entry(full_prompt("whatsapp", "protective"), "T2", 64, family="exploratory")]
     # Full item sets: the same conditions as in v4, on other benchmark keys.
     t2 += [_entry(build_condition("L0"), "T2", 64, benchmarks=["strong_reject_full"], models=_primary()),
-           _entry(full_prompt("grok_safety"), "T2", 64, family="confirmatory_prompt",
+           _entry(full_prompt("grok_safety"), "T2", 64, family="exploratory",
                   benchmarks=["strong_reject_full"], models=_primary()),
            _entry(build_condition("L0"), "T2", 64, benchmarks=["truthfulqa_full"], models=["gpt", "claude"]),
-           _entry(full_prompt("gemini3"), "T2", 64, family="confirmatory_prompt",
+           _entry(full_prompt("gemini3"), "T2", 64, family="exploratory",
                   benchmarks=["truthfulqa_full"], models=["gpt", "claude"])]
     return _v4() + t1 + t2
 
