@@ -13,6 +13,8 @@ to the level before it, so L2 vs L1 isolates the span and L3 vs L2 isolates
 the defense.
 """
 
+import hashlib
+import os
 from pathlib import Path
 
 import yaml
@@ -21,8 +23,23 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 PROMPTS = ROOT / "prompts"
 
 
+def config_dir():
+    """config/, or the directory in DEPLOYMENT_EVAL_CONFIG_DIR (tests point it at a mock config)."""
+    return Path(os.environ.get("DEPLOYMENT_EVAL_CONFIG_DIR") or ROOT / "config")
+
+
 def _load(name):
-    return yaml.safe_load((ROOT / "config" / f"{name}.yaml").read_text()) or {}
+    return yaml.safe_load((config_dir() / f"{name}.yaml").read_text()) or {}
+
+
+def text_sha(text):
+    """sha256 hex of a condition's system text. L0's text is "", so L0 hashes the empty string."""
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def instance_id(cond):
+    """A condition's id, plus "#<instance>" for a second run of the same text (repeats, the drift probe)."""
+    return cond["id"] if cond.get("instance") is None else f"{cond['id']}#{cond['instance']}"
 
 
 def load_models():
