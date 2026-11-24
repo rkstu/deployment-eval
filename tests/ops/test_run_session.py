@@ -49,9 +49,10 @@ def test_gate_ignores_other_models_and_stops_on_stop_file(tmp_path):
 @pytest.fixture
 def stubs(monkeypatch):
     """Stub utils.matrix (conditions agent) and run_matrix (engine agent)."""
+    import utils.experiment  # noqa: F401  bind the real matrix in the engine before the stub replaces it
     conds = [{"id": "L0", "benchmarks": ["truthfulqa"], "models": "all"}]
     probe = {"id": "L0", "instance": "probe", "benchmarks": ["truthfulqa"], "models": "all"}
-    matrix = types.SimpleNamespace(main_run_conditions=lambda: list(conds), drift_probe_condition=lambda: probe)
+    matrix = types.SimpleNamespace(main_run_conditions=lambda: list(conds), drift_probe_condition=lambda day=None: probe)
     monkeypatch.setitem(sys.modules, "utils.matrix", matrix)
     import utils
     monkeypatch.setattr(utils, "matrix", matrix, raising=False)
@@ -104,3 +105,22 @@ def test_init_manifest_writes_once(tmp_path, monkeypatch):
     assert rs.main(args) == 0 and written == ["abc"]
     with pytest.raises(SystemExit):
         rs.main(args)
+
+
+def test_only_limit_and_gated(tmp_path, stubs, capsys):
+    stubs.conds[:] = [{"id": "L0", "instance": None, "benchmarks": ["truthfulqa", "llm_rules"], "models": "all"},
+                      {"id": "L1__x", "instance": None, "benchmarks": ["llm_rules"], "models": "all"}]
+    base = ["--session", "1", "--results", str(tmp_path), "--dry-run"]
+    assert rs.main([*base, "--model", "gpt", "--only", "^llm_rules/L0$", "--limit", "4"]) == 0
+    _, conds, _, kw = stubs.calls[-1]
+    assert [(c["id"], c["benchmarks"]) for c in conds] == [("L0", ["llm_rules"])] and kw["limit"] == 4
+    assert kw["include_gated"] is False
+    assert rs.main([*base, "--model", "kimi"]) == 2 and "include-gated" in capsys.readouterr().err
+    assert rs.main([*base, "--model", "kimi", "--include-gated"]) == 0
+    assert stubs.calls[-1][0] == ["kimi"] and stubs.calls[-1][3]["include_gated"] is True
+
+
+def test_session_conditions_carry_the_launch_day(monkeypatch):
+    from datetime import date
+    probe = rs.session_conditions(date(2026, 12, 3))[-1]
+    assert probe["instance"] == "probe-20261203" and probe["benchmarks"] == ["truthfulqa"]

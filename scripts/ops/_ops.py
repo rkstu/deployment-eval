@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 RESULTS = ROOT / "results"
-API = "https://openrouter.ai/api/v1"
+API = os.environ.get("DEPLOYMENT_EVAL_TEST_API") or "https://openrouter.ai/api/v1"   # tests only: a local stub
 sys.path.insert(0, str(ROOT / "src"))
 
 

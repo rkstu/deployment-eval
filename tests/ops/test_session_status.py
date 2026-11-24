@@ -1,21 +1,10 @@
 import csv
 import json
-import sys
-import types
-
-import pytest
 
 import session_status as ss
 
 
-@pytest.fixture
-def outcomes(monkeypatch):
-    """Stub for utils.outcomes.error_class (data agent)."""
-    stub = types.SimpleNamespace(error_class=lambda msg: "rate_limit" if "429" in msg else "other")
-    monkeypatch.setitem(sys.modules, "utils.outcomes", stub)
-
-
-def test_counts_on_a_fixture_tree(tmp_path, make_log, outcomes, monkeypatch, capsys):
+def test_counts_on_a_fixture_tree(tmp_path, make_log, monkeypatch, capsys):
     order = {"seed": 7, "cells": [{"benchmark": "truthfulqa", "condition_instance_id": "L0"},
                                   {"benchmark": "llm_rules", "condition_instance_id": "L0#r2"},
                                   {"benchmark": "strong_reject", "condition_instance_id": "L1__helpful_assistant"}]}
@@ -31,7 +20,8 @@ def test_counts_on_a_fixture_tree(tmp_path, make_log, outcomes, monkeypatch, cap
     s = ss.report(tmp_path, 1)["gemini"]
     assert s["planned"] == 3
     assert dict(s["cell_status"]) == {"success": 1, "error": 1, "todo": 1}
-    assert dict(s["errors"]) == {"rate_limit": 1, "other": 1}
+    assert dict(s["errors"]) == {"rate_limit": 1, "blocked": 1}
+    assert s["done"] == 1 and s["holes"] == 0                   # old-style order file: header status
     assert dict(s["tiers"]) == {"flex": 3, "default": 3}
     assert abs(s["cost"] - (0.36 + 1.5 + 0.6)) < 1e-9          # reruns count toward spend
     assert s["eta_hours"] is not None and s["mean_call_s"] == 2.0
@@ -45,9 +35,20 @@ def test_counts_on_a_fixture_tree(tmp_path, make_log, outcomes, monkeypatch, cap
     assert calls == []                                           # cached by size and mtime
 
 
-def test_deepseek_calls_before_14_utc_are_counted(tmp_path, make_log, outcomes):
+def test_deepseek_calls_before_14_utc_are_counted(tmp_path, make_log):
     from datetime import datetime, timezone
     make_log(tmp_path / "deepseek/truthfulqa/L0/session-1/a.eval",
              when=datetime(2026, 12, 2, 13, 59, tzinfo=timezone.utc))
     s = ss.status(tmp_path, 1)["deepseek"]
     assert s["planned"] is None and s["before_14_utc"] == 3
+
+
+def test_done_uses_the_engine_rule(tmp_path, make_log):
+    # A success header with metadata that doesn't match the order row (another condition text) is a hole.
+    order = {"order_seed": 0, "limit": None, "cells": [
+        {"run_order": 1, "benchmark": "truthfulqa", "condition_instance_id": "L0", "condition_sha": "e3b0", "items": None}]}
+    (tmp_path / ".order").mkdir()
+    (tmp_path / ".order" / "gpt-session-1.json").write_text(json.dumps(order))
+    make_log(tmp_path / "gpt/truthfulqa/L0/session-1/a.eval")
+    s = ss.status(tmp_path, 1)["gpt"]
+    assert dict(s["cell_status"]) == {"success": 1} and s["done"] == 0 and s["holes"] == 1

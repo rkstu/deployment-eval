@@ -23,7 +23,9 @@ pmset -g batt | grep -q "AC Power" || echo "WARNING: on battery. caffeinate -s h
 [ ! -e results/STOP ] || { echo "results/STOP exists: find out why, then remove it" >&2; exit 2; }
 ! tmux has-session -t "$NAME" 2>/dev/null || { echo "tmux session $NAME is already running" >&2; exit 2; }
 
-MODELS=$($PY -c "import sys; sys.path.insert(0, 'src'); from utils.config import load_models; print(' '.join(load_models()))")
+# Gated models (Kimi) are left out; once the lead opens one: tmux new-window -t spar-sS -n kimi
+# "$ENV exec $PY scripts/ops/run_session.py --session S --model kimi --include-gated"
+MODELS=$($PY -c "import sys; sys.path.insert(0, 'src'); from utils.config import load_models; print(' '.join(k for k, m in load_models().items() if not m.get('gated')))")
 tmux new-session -d -s "$NAME" -n watcher "$ENV exec $PY scripts/ops/watcher.py"
 tmux set-option -t "$NAME" remain-on-exit on    # keep a finished runner's last lines and exit code on screen
 for m in $MODELS; do
