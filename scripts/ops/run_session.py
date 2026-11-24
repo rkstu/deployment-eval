@@ -131,7 +131,7 @@ def main(argv=None):
             sys.exit("--init-manifest needs --prereg-sha")
         from utils import provenance
         manifest.parent.mkdir(parents=True, exist_ok=True)
-        provenance.write_manifest(manifest, args.prereg_sha)
+        provenance.write_manifest(manifest, args.prereg_sha, session=args.session)
         print(f"wrote {manifest}")
         return 0
 

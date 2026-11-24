@@ -98,7 +98,7 @@ def test_real_run_needs_manifest_and_respects_stop(tmp_path, stubs):
 
 def test_init_manifest_writes_once(tmp_path, monkeypatch):
     written = []
-    prov = types.SimpleNamespace(write_manifest=lambda path, sha: (written.append(sha), path.write_text("{}")))
+    prov = types.SimpleNamespace(write_manifest=lambda path, sha, **kw: (written.append(sha), path.write_text("{}")))
     monkeypatch.setitem(sys.modules, "utils.provenance", prov)
     import utils
     monkeypatch.setattr(utils, "provenance", prov, raising=False)

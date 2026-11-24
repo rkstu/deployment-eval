@@ -86,6 +86,11 @@ def test_manifest(symlinked_complai, tmp_path):
     assert m["inspect_evals"]["commit"] and any(p.startswith("inspect_ai==") for p in m["pip_freeze"])
     assert m["python"] == ".".join(map(str, sys.version_info[:3]))
     assert provenance.manifest_sha(path) == provenance._sha256(path.read_bytes())
+    # Review 16: the manifest names its session and is never overwritten.
+    other = tmp_path / "s2" / "run_manifest.json"
+    assert provenance.write_manifest(other, "prereg-sha", root=repo, session=2)["session"] == 2
+    with pytest.raises(FileExistsError):
+        provenance.write_manifest(other, "prereg-sha", root=repo, session=2)
 
 
 def test_item_hashes_are_stable_and_content_bound():

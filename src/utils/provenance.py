@@ -97,8 +97,10 @@ def _freeze():
     return sorted({f"{d.metadata['Name']}=={d.version}" for d in metadata.distributions()}, key=str.lower)
 
 
-def write_manifest(path, prereg_sha, root=None):
-    """Write the session's run_manifest.json and return it as a dict."""
+def write_manifest(path, prereg_sha, root=None, session=None):
+    """Write the session's run_manifest.json and return it as a dict. Never overwrites one."""
+    if Path(path).exists():
+        raise FileExistsError(f"{path} exists; a session's manifest is written once")
     root = Path(root or ROOT)
     state = repo_state(root)
     freeze = _freeze()
@@ -110,6 +112,7 @@ def write_manifest(path, prereg_sha, root=None):
         "pip_freeze_sha256": _sha256("\n".join(freeze)),
         "pip_freeze": freeze,
         "prereg_sha": prereg_sha,
+        "session": session,
         "spi_sha": spi,
         "python": platform.python_version(),
         "created_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
