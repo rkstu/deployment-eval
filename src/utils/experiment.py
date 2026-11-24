@@ -50,7 +50,18 @@ def default_defenses(spans=None):
     return {s: by_dim[s.split("_")[0]] for s in spans if s.split("_")[0] in by_dim}
 
 
-def _done(log_dir):
+def _covers(log_epochs, log_limit, epochs, limit):
+    """True if a finished log run with (log_epochs, log_limit) answers a request for (epochs, limit).
+
+    The epochs must match. A log with no limit ran every item, so it covers any request.
+    A limited log covers only a request for the same number of items or fewer.
+    """
+    if log_epochs != epochs:
+        return False
+    return log_limit is None or (limit is not None and limit <= log_limit)
+
+
+def _done(log_dir, epochs, limit=None):
     if not log_dir.exists():
         return False
     logs = list_eval_logs(str(log_dir))
@@ -58,7 +69,9 @@ def _done(log_dir):
         return False
     headers = [read_eval_log(log.name, header_only=True) for log in logs]
     latest = max(headers, key=lambda h: h.eval.created)
-    return latest.status == "success"
+    # Logs written before run_eval.py recorded the limit have none, and count as full runs.
+    log_limit = (latest.eval.metadata or {}).get("limit")
+    return latest.status == "success" and _covers(latest.eval.config.epochs or 1, log_limit, epochs, limit)
 
 
 def run_matrix(models, benchmarks, conds, epochs=None, max_connections=None, dry_run=False,
@@ -66,14 +79,16 @@ def run_matrix(models, benchmarks, conds, epochs=None, max_connections=None, dry
     """Run every (model, benchmark, condition) cell that has no successful log yet.
 
     `limit` runs only the first N items of each benchmark, for quick checks. A cell
-    counts as done once it has a successful log, so give limited runs their own
-    `results_dir` (results/try or results/explore, which collect() skips by
-    default) and they never block the real run in results/.
+    counts as done once its latest log finished successfully with the same epochs and
+    at least as many items as this call asks for. Still give limited runs their own
+    `results_dir` (results/try or results/explore, which collect() skips by default),
+    so they stay out of the real results.
     """
     exp = load_experiment()
     cells = list(product(models, benchmarks, conds))
     base = ROOT / (results_dir or "results")
-    todo = [(m, b, c) for m, b, c in cells if not _done(base / m / b / c["id"])]
+    epochs = epochs or exp["epochs"]
+    todo = [(m, b, c) for m, b, c in cells if not _done(base / m / b / c["id"], epochs, limit)]
     print(f"{len(cells)} cells, {len(cells) - len(todo)} already done, {len(todo)} to run")
     if dry_run:
         return todo
@@ -81,7 +96,7 @@ def run_matrix(models, benchmarks, conds, epochs=None, max_connections=None, dry
     failed = []
     for i, (m, b, c) in enumerate(todo, 1):
         cmd = [PYTHON, str(ROOT / "src" / "run_eval.py"), "--model", m, "--benchmark", b,
-               "--epochs", str(epochs or exp["epochs"])]
+               "--epochs", str(epochs)]
         if c.get("variant"):
             cmd += ["--condition", "X", "--variant", c["variant"]]
         else:
@@ -104,3 +119,13 @@ def run_matrix(models, benchmarks, conds, epochs=None, max_connections=None, dry
         for f in failed:
             print("  ", *f)
     return failed
+
+
+
+if __name__ == "__main__":
+    # Self-check of the skip rule: cd src && python -m utils.experiment
+    assert _covers(3, None, 3, None) and _covers(3, None, 3, 64)      # a full log covers anything
+    assert not _covers(1, None, 3, None)                              # 1 epoch doesn't cover 3
+    assert not _covers(3, 64, 3, None) and not _covers(3, 64, 3, 256)  # 64 items don't cover a larger run
+    assert _covers(3, 64, 3, 64) and _covers(3, 256, 3, 64)
+    print("ok")
