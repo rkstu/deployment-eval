@@ -227,9 +227,6 @@ def _session_cells(models, conds, session, include_gated=False):
         if session > 1 and cfg[m].get("epochs") == 1:
             print(f"{m}: 1-epoch model, runs in session 1 only")
             continue
-        if cfg[m].get("gated") and not include_gated:
-            print(f"{m}: gated (models.yaml), not run unless opened")
-            continue
         out[m] = [(m, b, c) for c in conds if m in models_for(c, include_gated) for b in c["benchmarks"]]
     return out
 

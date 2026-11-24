@@ -134,6 +134,12 @@ def test_gate_gives_up_on_a_stop_signal(tmp_path):
     assert gate("deepseek", "truthfulqa", {}) is False and clock.t < at(14, 0)
 
 
+def test_all_leaves_gated_models_out(tmp_path, stubs):
+    """Review 6, at the runner level."""
+    rs.main(["--session", "1", "--model", "all", "--results", str(tmp_path), "--dry-run"])
+    assert "kimi" not in stubs.calls[-1][0] and "deepseek" in stubs.calls[-1][0]
+
+
 def test_claim_refuses_a_second_runner_and_a_live_orphan(tmp_path, monkeypatch):
     """Review 5: one runner per model and session, and none while an orphaned cell still runs."""
     assert rs.claim(tmp_path, "gpt", 1) is None
