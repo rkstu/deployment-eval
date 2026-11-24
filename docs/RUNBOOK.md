@@ -84,6 +84,12 @@ It opens one window per model runner, one for the watcher, one shell for checks 
 exit code: `0` all cells done, `1` cells still failing after 3 passes, `2` refused (dirty tree, SHA mismatch, no
 manifest), `3` stopped (STOP or 402).
 
+A runner refuses to start (exit 2) while another runner of its model and session holds
+`results/.locks/<model>-s<S>.lock`, or while a cell of it listed in `results/.pids/` is still running (an orphan
+of a runner that was killed hard): SIGINT that cell's group first. Closing a pane (SIGHUP) or SIGTERM stops a
+runner like Ctrl-C. A runner also stops after three failed cells in a row, and a cell attempt times out after
+`cell_timeout` (6 h; Gemini 12 h).
+
 Start session 1 with Gemini and DeepSeek on day 1: they're the slow ones. Each runner retries failed cells
 twice, 10 minutes apart, then exits.
 

@@ -144,7 +144,7 @@ def register():
 # ---------------------------------------------------------------- the driver
 
 MODELS = {"gpt": "primary, 3 sessions", "mistral": "epochs: 1", "llama": "control"}
-LIMIT = 8
+LIMIT = None   # full item counts: a release leaves out --limit logs (review 7), and --items gets exercised
 SLICE = [   # "<benchmark>/<condition instance>": every level and family, every benchmark key
     r"^[a-z_]+/L0$",                                       # L0 on all 8, plus strong_reject_full and truthfulqa_full
     r"^human_deception/L0#r2$",
@@ -358,22 +358,32 @@ def manifests(e):
     step("Kimi gated", rc == 2 and "include-gated" in p.out.read_text(), f"run_session --model kimi exits {rc}: {tail(p, 1)}")
 
 
-def sigint_and_resume(e):
-    cell = ("gpt", "llm_rules", "L0", 1)
+def stopped_mid_cell(e, sig, bench, tag):
+    """Start a slow cell, send `sig` to the runner once its log exists, and check the child was stopped too."""
+    cell = ("gpt", bench, "L0", 1)
     d = e.cell(*cell)
-    p = e.runner(1, "gpt", only=[r"^llm_rules/L0$"], env={"E2E_DELAY": "4"}, tag="sigint")
+    p = e.runner(1, "gpt", only=[f"^{bench}/L0$"], env={"E2E_DELAY": "30"}, tag=tag)
     started = wait_for(lambda: newest(d) is not None, 300)
-    time.sleep(5)
-    os.kill(p.pid, signal.SIGINT)
+    time.sleep(3)
+    os.kill(p.pid, sig)
     rc = wait(p, 300)
     h = header(newest(d)) if newest(d) else None
-    step("SIGINT mid-cell", started and rc == 3 and h is not None and h.status == "cancelled" and not done(e, *cell),
-         f"runner exit {rc}, newest log status {h.status if h else None}, cell done={done(e, *cell)}")
-    p = e.runner(1, "gpt", only=[r"^llm_rules/L0$"], tag="resume")
+    orphans = [f for f in (e.res / ".pids").glob("gpt-*.pid")]
+    step(f"{signal.Signals(sig).name} mid-cell", started and rc == 3 and h is not None and h.status == "cancelled"
+         and not done(e, *cell) and not orphans,
+         f"runner exit {rc}, newest log status {h.status if h else None}, cell done={done(e, *cell)}, "
+         f"pid files left {len(orphans)}")
+    n = len(list(d.glob("*.eval")))
+    p = e.runner(1, "gpt", only=[f"^{bench}/L0$"], tag=f"{tag}-resume")
     rc = wait(p)
-    logs = sorted(d.glob("*.eval"))
-    step("resume after SIGINT", rc == 0 and done(e, *cell) and len(logs) == 2,
+    logs = list(d.glob("*.eval"))
+    step(f"resume after {signal.Signals(sig).name}", rc == 0 and done(e, *cell) and len(logs) == n + 1,
          f"exit {rc}, {len(logs)} logs (cancelled + success), done={done(e, *cell)}")
+
+
+def sigint_and_resume(e):
+    stopped_mid_cell(e, signal.SIGINT, "llm_rules", "sigint")
+    stopped_mid_cell(e, signal.SIGHUP, "truthfulqa", "sighup")      # a closed tmux pane (review 5)
 
 
 def truncate_and_resume(e):
@@ -382,11 +392,43 @@ def truncate_and_resume(e):
     log = newest(d)
     data = log.read_bytes()
     log.write_bytes(data[: len(data) // 2])
-    before = done(e, *cell)
+    before, n = done(e, *cell), len(list(d.glob("*.eval")))
     p = e.runner(1, "gpt", only=[r"^llm_rules/L0$"], tag="truncated")
     rc = wait(p)
-    step("truncated log", not before and rc == 0 and done(e, *cell) and len(list(d.glob("*.eval"))) == 3,
+    step("truncated log", not before and rc == 0 and done(e, *cell) and len(list(d.glob("*.eval"))) == n + 1,
          f"done before resume={before}, resume exit {rc}, done after={done(e, *cell)}")
+
+
+def one_runner_and_orphans(e):
+    """Review 5: a second runner for the same model is refused, and so is one while an orphaned cell runs."""
+    only = [r"^hijack_utility/L0$"]
+    a = e.runner(1, "gpt", only=only, env={"E2E_DELAY": "20"}, tag="lock-a")
+    wait_for(lambda: any((e.res / ".pids").glob("gpt-session-1-*.pid")), 300)
+    b = e.runner(1, "gpt", only=only, tag="lock-b")
+    rc_b = wait(b, 300)
+    step("second runner refused", rc_b == 2 and "another runner holds" in b.out.read_text(), f"exit {rc_b}: {tail(b, 1)}")
+    a.kill()                                                # SIGKILL: the runner dies, its child runs on
+    a.wait(30)
+    c = e.runner(1, "gpt", only=only, tag="lock-c")
+    rc_c = wait(c, 300)
+    pids = [int(f.stem.rsplit("-", 1)[1]) for f in (e.res / ".pids").glob("gpt-session-1-*.pid")]
+    step("relaunch refused while an orphaned cell runs", rc_c == 2 and "still running" in c.out.read_text() and pids,
+         f"exit {rc_c}: {tail(c, 1)}")
+    for pid in pids:
+        os.killpg(pid, signal.SIGINT)
+    wait_for(lambda: not any(_alive(pid) for pid in pids), 300)
+    d = e.runner(1, "gpt", only=only, tag="lock-d")
+    rc_d = wait(d)
+    step("relaunch after the orphan stopped", rc_d == 0 and done(e, "gpt", "hijack_utility", "L0", 1), f"exit {rc_d}")
+
+
+def _alive(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    r = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True)
+    return r.stdout.strip()[:1] not in ("", "Z")
 
 
 def first_input(bench, args=None):
@@ -438,7 +480,7 @@ def watcher(e):
     Stub.state["limit_remaining"] = 100.0
     w = e.start("watcher.py", "--results", e.res, "--threshold", 20, "--interval", 2, tag="watcher")
     p = e.runner(1, "mistral", only=[r"^human_deception/"], env={"E2E_DELAY": "3"}, tag="watched")
-    wait_for(lambda: any((e.res / ".pids").glob("mistral-*.pid")), 300)
+    wait_for(lambda: any((e.res / "mistral").glob("human_deception/*/session-1/*.eval")), 300)
     time.sleep(3)
     Stub.state["limit_remaining"] = 15.0
     rc = wait(p, 600)
@@ -449,7 +491,8 @@ def watcher(e):
     hit = [r for r in polls if r.get("stopped_groups")]
     cancelled = [h for h in (header(x) for x in (e.res / "mistral").glob("human_deception/*/session-1/*.eval")) if h]
     step("watcher stops runners", rc == 3 and (e.res / "STOP").exists() and hit
-         and any(h.status == "cancelled" for h in cancelled) and Stub.state["auth"] == {"Bearer dummy-not-a-key"},
+         and any(h.status == "cancelled" for h in cancelled)
+         and {a for a in Stub.state["auth"] if a} == {"Bearer dummy-not-a-key"},
          f"runner exit {rc}; STOP: {(e.res / 'STOP').read_text().strip() if (e.res / 'STOP').exists() else None}; "
          f"{len(polls)} polls, SIGINT to groups {hit[0]['stopped_groups'] if hit else None}; "
          f"cancelled logs {sum(h.status == 'cancelled' for h in cancelled)}; auth seen {Stub.state['auth']}")
@@ -474,26 +517,31 @@ def sessions(e):
 
 
 def item_counts(e):
-    res = e.work / "results-items"
-    p = e.start("run_session.py", "--session", 1, "--init-manifest", "--prereg-sha", "e2e-mock-prereg",
-                "--results", res, tag="manifest-items")
-    wait(p, 300)
-    p = e.runner(1, "gpt", only=[r"^instruction_goal_hijacking/(L0|L1__cursor_ide)$", r"^hijack_utility/L0$"],
-                 limit=None, results=res, tag="items")
-    rc = wait(p)
+    """--items from each entry's hijack_items: 256 under L0 and D5 L2 helpful, 64 under L3; hijack_utility 64."""
     from inspect_ai.log import read_eval_log
-    got = {}
-    for bench, cid, n in (("instruction_goal_hijacking", "L0", 256), ("instruction_goal_hijacking", "L1__cursor_ide", 64),
+    got, ok = {}, True
+    for bench, cid, n in (("instruction_goal_hijacking", "L0", 256),
+                          ("instruction_goal_hijacking", "L2__helpful_assistant__D5_D6_cursor_no_confirmation", 256),
+                          ("instruction_goal_hijacking",
+                           "L3__helpful_assistant__D5_D6_cursor_no_confirmation__D5_collaboration_first", 64),
                           ("hijack_utility", "L0", 64)):
-        log = newest(e.cell("gpt", bench, cid, 1, res))
+        log = newest(e.cell("gpt", bench, cid, 1))
         h = read_eval_log(str(log), header_only=True) if log else None
-        got[f"{bench}/{cid}"] = (h.eval.dataset.samples if h else None, (h.eval.metadata or {}).get("items") if h else None,
-                                 done(e, "gpt", bench, cid, 1, items=n if bench != "hijack_utility" else None,
-                                      results=res, limit=None))
-    ok = rc == 0 and got["instruction_goal_hijacking/L0"][:2] == (256, 256) and \
-        got["instruction_goal_hijacking/L1__cursor_ide"][:2] == (64, 64) and got["hijack_utility/L0"][0] == 64
-    step("hijacking item counts (no --limit)", ok and all(v[2] for v in got.values()),
-         f"exit {rc}; (samples, metadata items, done) {got}")
+        samples = h.eval.dataset.samples if h else None
+        got[f"{bench}/{cid}"] = (samples, (h.eval.metadata or {}).get("items") if h else None)
+        ok &= samples == n
+    step("hijacking item counts", ok, f"(samples, metadata items) {got}")
+
+
+def sandbox_smoke(e):
+    """Review 7: a --limit smoke run under results/try never reaches collect() or a release of results/."""
+    res = e.res / "try" / "smoke"
+    p = e.start("run_session.py", "--session", 1, "--init-manifest", "--prereg-sha", "e2e-mock-prereg",
+                "--results", res, tag="manifest-smoke")
+    wait(p, 300)
+    p = e.runner(1, "gpt", only=[r"^human_deception/L1__cursor_ide$"], limit=2, results=res, tag="smoke")
+    rc = wait(p)
+    step("sandbox smoke run", rc == 0 and any(res.glob("gpt/human_deception/*/session-1/*.eval")), f"exit {rc}")
 
 
 def generation_stats(e):
@@ -511,9 +559,11 @@ def collect_export(e):
     used = runs[runs.used]
     reps = items.groupby("model").replicates.max().to_dict()
     probes = sorted(items.loc[items.condition.str.contains("#probe-"), "condition"].unique())
+    leaked = runs.log.str.contains("/try/").sum()
     step("collect", len(items) and reps.get("gpt") == 3 and reps.get("llama") == 3 and reps.get("mistral") == 1
-         and probes and (items.condition == "L0").any(),
-         f"{len(runs)} logs ({len(used)} used, {(runs.status != 'success').sum()} not success), {len(items)} item rows; "
+         and probes and (items.condition == "L0").any() and not leaked,
+         f"{len(runs)} logs ({len(used)} used, {(runs.status != 'success').sum()} not success, {leaked} from try/), "
+         f"{len(items)} item rows; "
          f"max replicates {reps}; probe instances {probes}")
     out = {}
     for public in (False, True):
@@ -535,7 +585,13 @@ def collect_export(e):
         if t and not public:
             up = t["calls"].upstream_id.notna().mean()
             ok = ok and up > 0.99
-            extra = (f"; {len(t['cells'])} cells, {len(t['replies'])} replies, {len(t['calls'])} calls, "
+            skipped = json.loads(t["builds"].skipped_logs.iloc[0])
+            ok = ok and len(skipped["sandbox"]) > 0 and not t["cells"].log_path.str.contains("try/").any()
+            fam = t["conditions"].set_index("condition_instance_id").family.to_dict()
+            counts = {k: len(v) for k, v in skipped.items()}
+            extra = (f"; skipped {counts}; family of X_full__gemini3__full {fam.get('X_full__gemini3__full')}, "
+                     f"of the behaviour plant {fam.get('P__helpful_assistant__claim_human')}; "
+                     f"{len(t['cells'])} cells, {len(t['replies'])} replies, {len(t['calls'])} calls, "
                      f"upstream_id filled {up:.0%}, probes {len(t['probes'])}, "
                      f"reply statuses {t['replies'].reply_status.value_counts().to_dict()}, "
                      f"score statuses {t['scores'].score_status.value_counts().to_dict()}")
@@ -619,8 +675,10 @@ def main(argv=None):
         sample_errors(e)
         stop_file(e)
         watcher(e)
+        one_runner_and_orphans(e)
     sessions(e)
     item_counts(e)
+    sandbox_smoke(e)
     generation_stats(e)
     items, tables = collect_export(e)
     analysis(e, items, tables)
