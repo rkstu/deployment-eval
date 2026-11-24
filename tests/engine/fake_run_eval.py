@@ -3,7 +3,7 @@
 The log is a copy of a real mockllm/model log (FAKE_TEMPLATE) with the samples and metadata
 this call asks for, so run_matrix's checks read the same structure a real run writes.
 FAKE_PLAN (json file) maps a substring of --log-dir to one mode per attempt:
-ok, hole, error, blocked, badsha, truncated, fail, refuse, stop, sleep. FAKE_CALLS gets one json line per call.
+ok, ok_exit1, hole, error, blocked, badsha, truncated, fail, refuse, stop, sleep. FAKE_CALLS gets one json line per call.
 """
 import argparse
 import json
@@ -68,6 +68,8 @@ log_dir.mkdir(parents=True, exist_ok=True)
 stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H-%M-%S-%f")
 path = log_dir / f"{stamp}_fake_{uuid.uuid4().hex[:8]}.eval"
 write_eval_log(log, str(path))
+if mode == "ok_exit1":   # a complete log, then a crash after the eval (write_secondary, say)
+    sys.exit(1)
 if mode == "truncated":
     data = path.read_bytes()
     path.write_bytes(data[: len(data) // 2])

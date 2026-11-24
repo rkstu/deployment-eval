@@ -10,7 +10,8 @@
 # Provider slugs are OpenRouter endpoint tags (GET /api/v1/models/<id>/endpoints, read
 # Nov 24, 2026). A base slug such as "alibaba" matches every endpoint of that provider
 # except tier endpoints (flex, priority, fast), which need their tag. Optional keys:
-# max_connections (default experiment.yaml's 10), timeout (request seconds), epochs
+# max_connections (default experiment.yaml's 10), timeout (request seconds), cell_timeout (seconds per
+# cell attempt, run_session.py), epochs
 # (1 = session 1 only), gated (true = in the matrix but run only when the lead opens it).
 
 # Primary: pre-registered predictions, Holm-corrected tests, 3 epochs.
@@ -37,6 +38,7 @@ gemini:
   inspect_id: openrouter/google/gemini-3.8-flash
   provider: {order: [google-ai-studio/flex], allow_fallbacks: false}   # Flex tier at half price; a base slug never opts into it
   timeout: 900                 # Flex has a 1-15 minute latency target
+  cell_timeout: 43200          # seconds per cell attempt (run_session.py; default 6 h): 256 items at Flex latency
   max_connections: 10
   role: primary   # exploratory until November 12; its predictions go in pre-registration v4
 

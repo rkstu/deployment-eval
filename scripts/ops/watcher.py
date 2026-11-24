@@ -28,7 +28,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _ops import (RESULTS, api_get, api_key, append_jsonl, call_cost, model_calls,  # noqa: E402
+from _ops import (RESULTS, api_get, api_key, append_jsonl, call_cost, is_our_child, model_calls,  # noqa: E402
                   read_jsonl, read_log, utcnow)
 
 
@@ -43,10 +43,13 @@ def listed_pids(pids_dir):
     return out
 
 
-def interrupt_groups(pids_dir, signalled):
-    """SIGINT each listed pid's process group once. Returns the groups signalled now."""
+def interrupt_groups(pids_dir, signalled, ours=is_our_child):
+    """SIGINT each listed pid's process group once, if the pid is still one of our cells
+    (a live run_eval.py leading its own group; never a stale or reused pid). Returns the groups signalled now."""
     hit = []
     for pid in listed_pids(pids_dir):
+        if not ours(pid):
+            continue
         try:
             pgid = os.getpgid(pid)
         except ProcessLookupError:

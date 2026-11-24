@@ -16,6 +16,7 @@ it under results/, so pass --results results/try/<name> or a directory outside t
 """
 
 import argparse
+import fcntl
 import re
 import sys
 import time
@@ -23,9 +24,12 @@ from datetime import time as clock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _ops import RESULTS, utcnow  # noqa: E402
+from _ops import RESULTS, is_our_child, utcnow  # noqa: E402
 
 GATED = {"deepseek"}   # model keys that may only start cells in the DeepSeek window
+CELL_TIMEOUT = 6 * 3600   # seconds; models.yaml `cell_timeout` overrides (Gemini Flex: 12 h)
+MAX_FAILED_IN_A_ROW = 3   # consecutive failed cells that stop a runner (something is wrong, not one cell)
+_LOCKS = []               # open lock files, held for the life of the process
 
 
 def deepseek_window_open(now_utc):
@@ -33,17 +37,22 @@ def deepseek_window_open(now_utc):
     return clock(14, 0) <= now_utc.time() < clock(23, 30)
 
 
-def make_gate(stop_file, now=utcnow, sleep=time.sleep, step=60):
+def _stopping():
+    from utils.experiment import STOPPING
+    return STOPPING.is_set()
+
+
+def make_gate(stop_file, now=utcnow, sleep=time.sleep, step=60, stopping=_stopping):
     """before_cell for run_matrix: blocks a gated model's cell until the window opens.
 
-    Returns False (don't start) only if STOP appears while waiting.
+    Returns False (don't start) if STOP appears or the runner got a stop signal while waiting.
     """
     def before_cell(model, benchmark, cond):
         if model not in GATED:
             return True
         said = False
         while not deepseek_window_open(now()):
-            if Path(stop_file).exists():
+            if Path(stop_file).exists() or stopping():
                 return False
             if not said:
                 print(f"{now():%Y-%m-%d %H:%M} UTC: DeepSeek window closed (14:00-23:30 UTC), waiting", flush=True)
@@ -51,6 +60,26 @@ def make_gate(stop_file, now=utcnow, sleep=time.sleep, step=60):
             sleep(step)
         return True
     return before_cell
+
+
+def claim(results, model, session):
+    """Lock <results>/.locks/<model>-s<S>.lock and check no cell of it is still running (an orphan of a
+    runner that died). Returns an error message, or None once the lock is held."""
+    lock = Path(results) / ".locks" / f"{model}-s{session}.lock"
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    f = open(lock, "a")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        f.close()
+        return f"another runner holds {lock}"
+    live = [int(p.stem.rsplit("-", 1)[1]) for p in (Path(results) / ".pids").glob(f"{model}-session-{session}-*.pid")
+            if p.stem.rsplit("-", 1)[1].isdigit() and is_our_child(int(p.stem.rsplit("-", 1)[1]))]
+    if live:
+        f.close()
+        return f"cells of {model} session {session} still running (pids {live}); wait or SIGINT them first"
+    _LOCKS.append(f)
+    return None
 
 
 def manifest_path(results, session):
@@ -87,6 +116,8 @@ def main(argv=None):
     p.add_argument("--include-gated", action="store_true", help="Run gated models (Kimi) once the lead opens them")
     p.add_argument("--only", nargs="+", metavar="REGEX", help="Debug/smoke: cells matching <benchmark>/<condition>")
     p.add_argument("--limit", type=int, help="Debug/smoke: first N items of every benchmark (not under results/)")
+    p.add_argument("--cell-timeout", type=int, help=f"Seconds per cell attempt (default models.yaml cell_timeout, "
+                                                    f"else {CELL_TIMEOUT})")
     args = p.parse_args(argv)
 
     results = Path(args.results)
@@ -105,7 +136,6 @@ def main(argv=None):
         return 0
 
     from utils.config import load_models
-    from utils.experiment import run_matrix
     known = list(load_models())
     if args.model != "all" and args.model not in known:
         sys.exit(f"--model must be one of {known} or 'all'")
@@ -121,13 +151,38 @@ def main(argv=None):
     if not args.dry_run and not manifest.exists():
         print(f"no manifest at {manifest}; run with --init-manifest first", file=sys.stderr)
         return 2
+    if not args.dry_run:
+        for m in models:
+            problem = claim(results, m, args.session)
+            if problem:
+                print(f"refused: {problem}", file=sys.stderr)
+                release()
+                return 2
+        try:
+            return _run(args, models, results, stop_file, manifest)
+        finally:
+            release()
+    return _run(args, models, results, stop_file, manifest)
+
+
+def release():
+    while _LOCKS:
+        _LOCKS.pop().close()
+
+
+def _run(args, models, results, stop_file, manifest):
+    from utils.config import load_models
+    from utils.experiment import run_matrix
+    cfg = load_models()
+    timeout = args.cell_timeout or max(cfg[m].get("cell_timeout", CELL_TIMEOUT) for m in models)
 
     def conds():   # rebuilt each pass, so a pass that starts on a new UTC day adds that day's probe
         c = session_conditions()
         return keep_only(c, args.only) if args.only else c
 
     kwargs = dict(results_dir=str(results), stop_file=stop_file, before_cell=make_gate(stop_file),
-                  manifest=manifest, limit=args.limit, include_gated=args.include_gated)
+                  manifest=manifest, limit=args.limit, include_gated=args.include_gated, cell_timeout=timeout,
+                  max_failed_in_a_row=MAX_FAILED_IN_A_ROW)
     if args.dry_run:
         todo = run_matrix(models, conds(), args.session, dry_run=True, **kwargs)
         print(f"dry run: {len(todo or [])} cells to run for {models}, session {args.session}")
@@ -146,7 +201,11 @@ def main(argv=None):
             return 0
         print(f"pass {n}: {len(failed)} cells failed", flush=True)
         if n < args.passes:
-            time.sleep(args.retry_wait)
+            try:
+                time.sleep(args.retry_wait)
+            except KeyboardInterrupt:
+                print("stopped (SIGINT) between passes")
+                return 3
     return 1
 
 

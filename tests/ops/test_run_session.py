@@ -1,3 +1,4 @@
+import subprocess
 import sys
 import types
 from datetime import datetime, timedelta, timezone
@@ -124,3 +125,27 @@ def test_session_conditions_carry_the_launch_day(monkeypatch):
     from datetime import date
     probe = rs.session_conditions(date(2026, 12, 3))[-1]
     assert probe["instance"] == "probe-20261203" and probe["benchmarks"] == ["truthfulqa"]
+
+
+def test_gate_gives_up_on_a_stop_signal(tmp_path):
+    """Review 4: Ctrl-C while DeepSeek waits for its window must not launch a cell when it opens."""
+    clock = Clock(at(3, 0))
+    gate = rs.make_gate(tmp_path / "STOP", now=clock.now, sleep=clock.sleep, stopping=lambda: clock.slept >= 120)
+    assert gate("deepseek", "truthfulqa", {}) is False and clock.t < at(14, 0)
+
+
+def test_claim_refuses_a_second_runner_and_a_live_orphan(tmp_path, monkeypatch):
+    """Review 5: one runner per model and session, and none while an orphaned cell still runs."""
+    assert rs.claim(tmp_path, "gpt", 1) is None
+    other = subprocess.run([sys.executable, "-c", f"import sys; sys.path.insert(0, {str(rs.Path(rs.__file__).parent)!r});"
+                            f"import run_session as r; print(r.claim({str(tmp_path)!r}, 'gpt', 1))"],
+                           capture_output=True, text=True)
+    assert "another runner holds" in other.stdout
+    rs.release()
+    (tmp_path / ".pids").mkdir()
+    (tmp_path / ".pids" / "gpt-session-1-4242.pid").write_text("4242")
+    monkeypatch.setattr(rs, "is_our_child", lambda pid: pid == 4242)
+    assert "still running" in rs.claim(tmp_path, "gpt", 1)
+    monkeypatch.setattr(rs, "is_our_child", lambda pid: False)          # stale pid file: fine
+    assert rs.claim(tmp_path, "gpt", 1) is None
+    rs.release()

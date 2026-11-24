@@ -17,6 +17,7 @@ import random
 import signal
 import subprocess
 import sys
+import threading
 import time
 from datetime import datetime, timezone
 from itertools import product
@@ -39,6 +40,8 @@ RUN_EVAL = str(ROOT / "src" / "run_eval.py")
 HIJACK = "instruction_goal_hijacking"
 HIJACK_UTILITY_ITEMS = 64      # registered size of hijack_utility under every condition
 WAIT_SECONDS = 60              # pause before retrying cells that before_cell held back
+STOPPING = threading.Event()   # set on SIGINT/SIGTERM/SIGHUP; a waiting before_cell (DeepSeek gate) polls it
+STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
 
 
 MATRIX_KEYS = ("benchmarks", "hijack_items", "models")   # keys utils.matrix adds; the main run needs them
@@ -155,6 +158,19 @@ def order_row_complete(base, model, session, row, limit=None):
     return _complete(d, want, row.get("items"))
 
 
+def _check_session_one(base, model, session, rows):
+    """Refuse a session whose condition texts differ from what session 1 ran (by the order record)."""
+    first = base / ".order" / f"{model}-session-1.json"
+    if session <= 1 or not first.exists():
+        return
+    shas = {(r["benchmark"], r["condition_instance_id"]): r.get("condition_sha")
+            for r in json.loads(first.read_text())["cells"]}
+    changed = [f"{r['benchmark']}/{r['condition_instance_id']}" for r in rows
+               if shas.get((r["benchmark"], r["condition_instance_id"])) not in (None, r["condition_sha"])]
+    if changed:
+        raise ValueError(f"{model} session {session}: condition text differs from session 1 for {changed[:5]}")
+
+
 def cell_order(cells, order_seed, model, session):
     """Shuffle one model's cells for one session. Same inputs, same order, whatever order they came in."""
     cells = sorted(cells, key=lambda c: (c[1], instance_id(c[2])))
@@ -220,7 +236,7 @@ def _session_cells(models, conds, session, include_gated=False):
 
 def run_matrix(models, conds, session=None, *, results_dir=None, order_seed=0, stop_file=None,
                before_cell=None, manifest=None, cell_timeout=None, dry_run=False, limit=None,
-               epochs=None, max_connections=None, include_gated=False):
+               epochs=None, max_connections=None, include_gated=False, max_failed_in_a_row=None):
     """Run every cell of one session that has no complete log yet.
 
     Each condition dict carries its own `benchmarks`, `hijack_items` and `models`.
@@ -230,6 +246,8 @@ def run_matrix(models, conds, session=None, *, results_dir=None, order_seed=0, s
     e.g. credit exhausted) ends the run with SystemExit(3); SIGINT is forwarded to the
     running child's process group. A failed or incomplete cell is relaunched up to
     `max_cell_attempts` times. `limit` is debug-only. Gated models run only with include_gated.
+    SIGTERM and SIGHUP are handled as SIGINT. A session after the first refuses a condition whose
+    text hash differs from session 1's order record. `max_failed_in_a_row` stops the run early.
 
     Old call style, kept for existing scripts and notebooks:
     run_matrix(models, benchmarks, conds, epochs=3, limit=..., results_dir=...).
@@ -279,6 +297,7 @@ def run_matrix(models, conds, session=None, *, results_dir=None, order_seed=0, s
                 mplan.append(((m, b, c), log_dir, cmd, lambda d=log_dir, w=want, n=items: _complete(d, w, n)))
                 rows.append({"run_order": pos, "benchmark": b, "condition_instance_id": cid,
                              "condition_sha": sha, "items": items})
+            _check_session_one(base, m, session, rows)
             done = [check() for *_, check in mplan]
             if not dry_run and mplan:
                 _write_order(base, m, session, order_seed, rows, done, limit)
@@ -288,55 +307,78 @@ def run_matrix(models, conds, session=None, *, results_dir=None, order_seed=0, s
     if dry_run:
         return [p[0] for p in todo]
     return _execute(todo, base, tag, stop_file, before_cell, cell_timeout,
-                    exp.get("max_cell_attempts", 1))
+                    exp.get("max_cell_attempts", 1), max_failed_in_a_row)
 
 
-def _execute(todo, base, tag, stop_file, before_cell, cell_timeout, max_attempts):
+def _execute(todo, base, tag, stop_file, before_cell, cell_timeout, max_attempts, max_failed_in_a_row=None):
     state = {"child": None, "stop": False}
+    STOPPING.clear()
 
-    def on_sigint(signum, frame):
+    def on_signal(signum, frame):
+        # SIGHUP (tmux pane closed) and SIGTERM too: dying here would orphan the child, which runs on
+        # in its own session and could run the same cell twice beside a relaunched runner.
         state["stop"] = True
+        STOPPING.set()
         child = state["child"]
         if child and child.poll() is None:
             os.killpg(child.pid, signal.SIGINT)   # never SIGKILL: a hard kill can wipe the cell's log
 
-    try:
-        previous = signal.signal(signal.SIGINT, on_sigint)
-    except ValueError:  # not the main thread
-        previous = None
+    previous = {}
+    for sig in STOP_SIGNALS:
+        try:
+            previous[sig] = signal.signal(sig, on_signal)
+        except ValueError:  # not the main thread
+            pass
 
     def stopped():
         if state["stop"]:
-            print("stopped (SIGINT)")
+            print("stopped (signal)")
             return True
         if stop_file and Path(stop_file).exists():
             print(f"stopped ({stop_file} exists)")
             return True
         return False
 
-    failed = []
+    failed, in_a_row = [], 0
     try:
         pending = list(todo)
         while pending:
             held = []
             for i, ((m, b, c), log_dir, args, check) in enumerate(pending, 1):
-                if stopped():
-                    raise SystemExit(3)
-                if before_cell and not before_cell(m, b, c):
-                    held.append(pending[i - 1])
-                    continue
+                ok = held_now = False
                 for _ in range(max_attempts):
+                    # Every launch, retries included, rechecks STOP/signals and the gate (DeepSeek's window).
+                    if stopped():
+                        raise SystemExit(3)
+                    if before_cell and not before_cell(m, b, c):
+                        if stopped():
+                            raise SystemExit(3)
+                        held.append(pending[i - 1])
+                        held_now = True
+                        break
+                    if stopped():
+                        raise SystemExit(3)
                     print(f"[{i}/{len(pending)}] {m} {b} {instance_id(c)} ...", end=" ", flush=True)
                     rc = _launch(state, log_dir, args, base / ".pids" / f"{m}-{tag}", cell_timeout)
                     if state["stop"] or rc == 3:
                         print("STOPPED")
                         raise SystemExit(3)
-                    ok = rc == 0 and check()
-                    print("ok" if ok else f"FAILED (exit {rc})")
+                    # The log decides, not the exit code: a child that crashes after writing a complete
+                    # log (in write_secondary, say) leaves a done cell that must not be paid for again.
+                    ok = rc != 2 and check()
+                    print("ok" if ok else "FAILED", f"(exit {rc})")
                     if ok or rc == 2:     # 2 = refused (sha mismatch, bad flags): a retry can't help
                         break
-                if not ok:
-                    failed.append((m, b, instance_id(c), _last_line(log_dir / "run.log")))
+                if held_now:
+                    continue
+                if ok:
+                    in_a_row = 0
+                    continue
+                failed.append((m, b, instance_id(c), _last_line(log_dir / "run.log")))
+                in_a_row += 1
+                if max_failed_in_a_row and in_a_row >= max_failed_in_a_row:
+                    print(f"{in_a_row} cells failed in a row; stopping this runner (exit 1)")
+                    return _report(failed)
             pending = held
             if held:
                 print(f"{len(held)} cells held back by before_cell; retrying in {WAIT_SECONDS}s")
@@ -345,8 +387,12 @@ def _execute(todo, base, tag, stop_file, before_cell, cell_timeout, max_attempts
                         raise SystemExit(3)
                     time.sleep(1)
     finally:
-        if previous is not None:
-            signal.signal(signal.SIGINT, previous)
+        for sig, handler in previous.items():
+            signal.signal(sig, handler)
+    return _report(failed)
+
+
+def _report(failed):
     if failed:
         print(f"\n{len(failed)} failed cells:")
         for f in failed:

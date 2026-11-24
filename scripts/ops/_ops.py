@@ -26,6 +26,19 @@ def api_get(path, key=None, timeout=30):
         return json.loads(r.read())
 
 
+def is_our_child(pid):
+    """True if pid is a live run_eval.py that leads its own process group, as run_matrix starts
+    every cell. A pid file left by a dead cell may name a reused pid; that must never be signalled."""
+    import subprocess
+    try:
+        if os.getpgid(pid) != pid:
+            return False
+    except (ProcessLookupError, PermissionError):
+        return False
+    r = subprocess.run(["ps", "-o", "command=", "-p", str(pid)], capture_output=True, text=True)
+    return "run_eval.py" in r.stdout
+
+
 def api_key():
     key = os.environ.get("OPENROUTER_API_KEY")
     if not key:

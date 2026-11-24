@@ -255,10 +255,65 @@ def test_order_written_before_first_cell_and_reproducible(fake):
 
 def test_stop_file_stops_before_next_cell(fake, tmp_path):
     stop = tmp_path / "STOP"
+    seen = []
     with pytest.raises(SystemExit) as e:
         run_matrix(["m3"], [cond(benchmarks=["human_deception", "truthfulqa"])], 1, results_dir=fake.results,
-                   stop_file=stop, before_cell=lambda m, b, c: stop.touch() or True)
-    assert e.value.code == 3 and len(fake.calls()) == 1
+                   stop_file=stop, before_cell=lambda m, b, c: seen.append(b) or len(seen) == 1 or stop.touch() or True)
+    assert e.value.code == 3 and len(fake.calls()) == 1         # STOP set by the gate: the cell isn't launched
+
+
+def test_retries_recheck_stop_and_gate(fake, tmp_path):
+    """Review 2: a relaunch of a failed cell goes through STOP and before_cell again."""
+    stop = tmp_path / "STOP"
+    fake.plan({"human_deception": ["error"]})
+    gates = []
+
+    def gate(m, b, c):
+        gates.append(b)
+        if len(gates) == 2:
+            stop.touch()
+        return True
+    with pytest.raises(SystemExit):
+        run_matrix(["m3"], [cond()], 1, results_dir=fake.results, stop_file=stop, before_cell=gate)
+    assert len(gates) == 2 and len(fake.calls()) == 1
+
+
+def test_complete_log_with_nonzero_exit_is_not_relaunched(fake):
+    """Review 3: the log decides, not the child's exit code."""
+    fake.plan({"human_deception": ["ok_exit1"]})
+    assert run_matrix(["m3"], [cond()], 1, results_dir=fake.results) == []
+    assert len(fake.calls()) == 1
+
+
+def test_three_failed_cells_in_a_row_stop_the_runner(fake):
+    fake.plan({"": ["fail"]})
+    conds = [cond(benchmarks=["human_deception", "truthfulqa", "llm_rules", "strong_reject"])]
+    failed = run_matrix(["m3"], conds, 1, results_dir=fake.results, max_failed_in_a_row=3)
+    assert len(failed) == 3
+
+
+def test_session_two_refuses_a_changed_text(fake):
+    run_matrix(["m3"], [L1], 1, results_dir=fake.results)
+    with pytest.raises(ValueError, match="differs from session 1"):
+        run_matrix(["m3"], [{**L1, "text": "You are a helpful assistant!"}], 2, results_dir=fake.results)
+
+
+@pytest.mark.parametrize("sig", [signal.SIGTERM, signal.SIGHUP])
+def test_sigterm_and_sighup_stop_like_sigint(fake, sig):
+    fake.plan({"": ["sleep"]})
+    root = Path(experiment.ROOT)
+    script = RUNNER.format(src=str(root / "src"), here=str(HERE), exp=str(root / "config" / "experiment.yaml"),
+                           fake=str(HERE / "fake_run_eval.py"), results=fake.results)
+    runner = subprocess.Popen([sys.executable, "-c", script], env=os.environ.copy())
+    d = cell_dir(fake, "m3", "human_deception", "L0", 1)
+    d2 = cell_dir(fake, "m3", "truthfulqa", "L0", 1)
+    for _ in range(300):
+        if (d / "sleeping").exists() or (d2 / "sleeping").exists():
+            break
+        time.sleep(0.1)
+    runner.send_signal(sig)
+    assert runner.wait(timeout=60) == 3
+    assert (d / "got_sigint").exists() or (d2 / "got_sigint").exists()   # the child was stopped, not orphaned
 
 
 def test_child_exit_3_stops_runner(fake):

@@ -35,7 +35,7 @@ def alive(pid):
 def test_below_threshold_writes_stop_and_sigints_the_group(tmp_path, stub_api):
     stub_api.routes["/api/v1/key"] = (200, key_body(5.0), 0)
     grand = tmp_path / "grandchild.pid"
-    child = subprocess.Popen([sys.executable, "-c", CHILD, str(grand)], start_new_session=True)
+    child = subprocess.Popen([sys.executable, "-c", CHILD, str(grand), "run_eval.py"], start_new_session=True)
     for _ in range(100):
         if grand.exists() and grand.read_text():
             break
@@ -98,3 +98,14 @@ def test_reconcile_window_and_half_written_log(tmp_path, make_log):
     assert r["key_usage_delta"] == 0.5 and abs(r["logged_cost"] - 0.48) < 1e-9
     assert r["flag"] is False and r["logs_read"] == 3 and len(r["unreadable"]) == 1
     assert (tmp_path / ".reconcile" / "2026-11-20.json").exists()
+
+
+def test_stale_or_reused_pids_are_never_signalled(tmp_path, stub_api):
+    """Review 5: a pid file left by a dead cell may name a pid the system reused for something else."""
+    stub_api.routes["/api/v1/key"] = (200, key_body(5.0), 0)
+    other = subprocess.Popen(["sleep", "30"], start_new_session=True)     # leads its group, but not run_eval.py
+    (tmp_path / ".pids").mkdir()
+    (tmp_path / ".pids" / f"gpt-session-1-{other.pid}.pid").write_text(str(other.pid))
+    row = watcher.check(tmp_path, 20.0, KEY, set())
+    assert row["stopped_groups"] == [] and other.poll() is None
+    other.kill()
