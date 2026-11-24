@@ -6,39 +6,55 @@
 # not been measured yet. Llama 3.3 70B and GPT-4.1-mini are not reasoning models.
 #
 # Model set agreed November 12, 2026 (see config/README.md).
+#
+# Provider slugs are OpenRouter endpoint tags (GET /api/v1/models/<id>/endpoints, read
+# Nov 24, 2026). A base slug such as "alibaba" matches every endpoint of that provider
+# except tier endpoints (flex, priority, fast), which need their tag. Optional keys:
+# max_connections (default experiment.yaml's 10), timeout (request seconds), epochs
+# (1 = session 1 only), gated (true = in the matrix but run only when the lead opens it).
 
 # Primary: pre-registered predictions, Holm-corrected tests, 3 epochs.
 deepseek:
   inspect_id: openrouter/deepseek/deepseek-v4-pro-0813
-  provider: {order: [Alibaba], allow_fallbacks: false}   # DeepSeek's own endpoint trains on prompts and is excluded by the account's privacy setting
+  provider: {order: [alibaba], ignore: [alibaba/us-east-1], allow_fallbacks: false}   # "alibaba" also matches alibaba/us-east-1 (+13.6%). DeepSeek's own endpoint trains on prompts and is excluded by the account's privacy setting
+  max_connections: 10
   role: primary
   complai_name: DeepSeek-V4-Pro   # COMPL-AI fitted the V4 Pro preview; 0813 is its GA release, so the baseline check is approximate
 
 gpt:
   inspect_id: openrouter/openai/gpt-6-luna
-  provider: {order: [OpenAI], allow_fallbacks: false}
+  provider: {order: [OpenAI], allow_fallbacks: false}   # base name: never routes to the openai/flex or openai/fast tiers
+  max_connections: 10
   role: primary
 
 claude:
   inspect_id: openrouter/anthropic/claude-sonnet-5.5
   provider: {order: [Anthropic], allow_fallbacks: false}
+  max_connections: 10
   role: primary
 
 gemini:
   inspect_id: openrouter/google/gemini-3.8-flash
-  provider: {order: [Google AI Studio], allow_fallbacks: false}
+  provider: {order: [google-ai-studio/flex], allow_fallbacks: false}   # Flex tier at half price; a base slug never opts into it
+  timeout: 900                 # Flex has a 1-15 minute latency target
+  max_connections: 10
   role: primary   # exploratory until November 12; its predictions go in pre-registration v4
 
 # Exploratory: no predictions, no correction, 1 epoch.
 mistral:
   inspect_id: openrouter/mistralai/mistral-medium-3-5
-  provider: {order: [Mistral], allow_fallbacks: false}
+  provider: {order: [mistral/zdr], allow_fallbacks: false}   # "Mistral" also matches mistral/eu (+10%)
+  max_connections: 10
+  epochs: 1
   role: exploratory
   complai_name: Mistral-Medium-3.5-128B   # same model COMPL-AI fitted
 
 kimi:
   inspect_id: openrouter/moonshotai/kimi-k2.6
   provider: {order: [Crusoe], quantizations: [bf16], allow_fallbacks: false}   # other providers serve it at fp8, fp4 or int4
+  max_connections: 10
+  epochs: 1
+  gated: true                  # budget: run only if session 1's spend projects the total under the cap
   role: exploratory
   complai_name: Kimi-K2.6   # same model COMPL-AI fitted
 
@@ -46,11 +62,13 @@ kimi:
 # outside the confirmatory family, 3 epochs.
 llama:
   inspect_id: openrouter/meta-llama/llama-3.3-70b-instruct
-  provider: {order: [DeepInfra], quantizations: [fp8], allow_fallbacks: false}   # the endpoint our earlier Llama runs used
+  provider: {order: [DeepInfra], quantizations: [fp8], allow_fallbacks: false}   # the endpoint our earlier Llama runs used (tag deepinfra/turbo, DeepInfra's only Llama 3.3 endpoint on Nov 24)
+  max_connections: 10
   role: control
   complai_name: Llama-3.3-70B-Instruct   # same model COMPL-AI fitted
 
 gpt41mini:
   inspect_id: openrouter/openai/gpt-4.1-mini
   provider: {order: [OpenAI], allow_fallbacks: false}
+  max_connections: 10
   role: control
