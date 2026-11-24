@@ -1,25 +1,57 @@
 """
 Build the condition matrix and run it, one run_eval.py subprocess per cell.
 
-Each cell is (model, benchmark, condition). A cell whose latest log finished
-successfully is skipped, so an interrupted experiment resumes where it stopped
-and a rerun only repeats cells that failed.
+Each cell is (model, benchmark, condition) in one session. A cell whose newest log is
+complete is skipped, so an interrupted session resumes where it stopped and a rerun
+only repeats cells that failed or have holes.
+
+Main run (`run_matrix(models, conds, session)`): one epoch per session, logs in
+results/<model>/<benchmark>/<condition instance>/session-<S>/, cells in a random order
+per (model, session) that is written to results/.order/ before the first cell.
+The old call `run_matrix(models, benchmarks, conds, epochs=...)` still works as before.
 """
 
+import hashlib
+import json
 import os
+import random
+import signal
 import subprocess
 import sys
+import time
+from datetime import datetime, timezone
 from itertools import product
+from pathlib import Path
 
-from inspect_ai.log import list_eval_logs, read_eval_log
+from inspect_ai.log import read_eval_log, read_eval_log_sample_summaries
 
-from utils.config import PROMPTS, ROOT, build_condition, load_experiment
+from utils.config import PROMPTS, ROOT, build_condition, load_experiment, load_models
 from utils.variants import full_prompt
+
+try:
+    from utils.config import instance_id, text_sha
+except ImportError:  # until the conditions branch lands; same definitions as the contract
+    def text_sha(text):
+        return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+    def instance_id(cond):
+        return cond["id"] if cond.get("instance") is None else f"{cond['id']}#{cond['instance']}"
+
+try:
+    from utils.outcomes import error_class
+except ImportError:  # until the data branch lands
+    def error_class(message):
+        raise NotImplementedError("utils.outcomes.error_class is missing")
 
 # Every run uses COMPL-AI's own environment, built from its lock file by `uv sync` in
 # compl-ai/. The notebook or script calling this only needs the light packages in
 # requirements.txt, so it can be Colab, conda, a local venv or plain Python.
 PYTHON = str(ROOT / "compl-ai" / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python"))
+RUN_EVAL = str(ROOT / "src" / "run_eval.py")
+HIJACK = "instruction_goal_hijacking"
+HIJACK_UTILITY_ITEMS = 64      # registered size of hijack_utility under every condition
+OK_ERRORS = {"blocked", "content_filter"}   # sample errors that are outcomes, not holes
+WAIT_SECONDS = 60              # pause before retrying cells that before_cell held back
 
 
 def conditions(neutrals, spans=None, defenses=None, full_prompts=()):
@@ -61,65 +93,278 @@ def _covers(log_epochs, log_limit, epochs, limit):
     return log_limit is None or (limit is not None and limit <= log_limit)
 
 
-def _done(log_dir, epochs, limit=None):
-    if not log_dir.exists():
-        return False
-    logs = list_eval_logs(str(log_dir))
+def _newest(log_dir):
+    """(path, header) of the newest .eval in log_dir; header is None if it can't be read.
+
+    A truncated or half-written log (power cut, hard kill) raises on read. It is the
+    newest attempt, so the cell is not done, and the resume must not crash on it.
+    """
+    logs = sorted(Path(log_dir).glob("*.eval"), key=os.path.getmtime) if Path(log_dir).is_dir() else []
     if not logs:
+        return None, None
+    try:
+        return logs[-1], read_eval_log(str(logs[-1]), header_only=True)
+    except Exception:
+        return logs[-1], None
+
+
+def _done(log_dir, epochs, limit=None):
+    """Old call style: the newest log finished and covers (epochs, limit)."""
+    _, h = _newest(log_dir)
+    if h is None or h.status != "success":
         return False
-    headers = [read_eval_log(log.name, header_only=True) for log in logs]
-    latest = max(headers, key=lambda h: h.eval.created)
     # Logs written before run_eval.py recorded the limit have none, and count as full runs.
-    log_limit = (latest.eval.metadata or {}).get("limit")
-    return latest.status == "success" and _covers(latest.eval.config.epochs or 1, log_limit, epochs, limit)
+    return _covers(h.eval.config.epochs or 1, (h.eval.metadata or {}).get("limit"), epochs, limit)
 
 
-def run_matrix(models, benchmarks, conds, epochs=None, max_connections=None, dry_run=False,
-               limit=None, results_dir=None):
-    """Run every (model, benchmark, condition) cell that has no successful log yet.
+def _complete(log_dir, want, items=None):
+    """Main run: the newest log is a complete, clean one-epoch run of exactly this request.
 
-    `limit` runs only the first N items of each benchmark, for quick checks. A cell
-    counts as done once its latest log finished successfully with the same epochs and
-    at least as many items as this call asks for. Still give limited runs their own
-    `results_dir` (results/try or results/explore, which collect() skips by default),
-    so they stay out of the real results.
+    `want` holds the metadata the log must carry (condition_sha, model_key, session,
+    limit). `items` is the item count asked for (hijacking only). Complete means status
+    success, one sample per item, and no sample error except blocked or content_filter,
+    which are outcomes. Anything else (holes, a 500, a timeout) leaves the cell to do.
+    """
+    path, h = _newest(log_dir)
+    if h is None or h.status != "success" or (h.eval.config.epochs or 1) != 1:
+        return False
+    meta = h.eval.metadata or {}
+    if any(meta.get(k) != v for k, v in want.items()):
+        return False
+    n = h.eval.dataset.samples
+    if items is not None and n != items:
+        return False
+    try:
+        samples = read_eval_log_sample_summaries(str(path))
+    except Exception:
+        return False
+    if len(samples) != n or len({(s.id, s.epoch) for s in samples}) != n:
+        return False
+    return all(s.error is None or error_class(s.error) in OK_ERRORS for s in samples)
+
+
+def cell_order(cells, order_seed, model, session):
+    """Shuffle one model's cells for one session. Same inputs, same order, whatever order they came in."""
+    cells = sorted(cells, key=lambda c: (c[1], instance_id(c[2])))
+    random.Random(f"{order_seed}:{model}:{session}").shuffle(cells)
+    return cells
+
+
+def _write_order(base, model, session, order_seed, cells, done):
+    """Record the realised order. If the cells or seed changed mid-session, the old record is kept beside it."""
+    path = base / ".order" / f"{model}-session-{session}.json"
+    rows = [{"run_order": i, "benchmark": b, "condition_instance_id": instance_id(c)}
+            for i, (_, b, c) in enumerate(cells, 1)]
+    stamp = datetime.now(timezone.utc).isoformat()
+    if path.exists():
+        old = json.loads(path.read_text())
+        if (old["order_seed"], old["cells"]) == (order_seed, rows):
+            return
+        path.rename(path.with_name(f"{path.stem}.replaced-{stamp.replace(':', '-')}.json"))
+        print(f"WARNING: the order for {model} session {session} changed; old record kept in .order/")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"model": model, "session": session, "order_seed": order_seed,
+                                "seed": f"{order_seed}:{model}:{session}",
+                                "written_utc": stamp,
+                                "done_at_start": sum(done), "cells": rows}, indent=1))
+
+
+def _check_limit(limit, benchmarks, base):
+    """`limit` is debug-only and cuts every benchmark in the call, so keep it out of real results."""
+    if not limit:
+        return
+    if base.resolve() == (ROOT / "results").resolve():
+        raise ValueError("limit is debug-only: pass a results_dir such as results/try/<name>. "
+                         "Main-run hijacking counts come from each condition's hijack_items.")
+    if "hijack_utility" in benchmarks and limit > HIJACK_UTILITY_ITEMS:
+        raise ValueError(f"hijack_utility stays at {HIJACK_UTILITY_ITEMS} pairs; limit={limit} would enlarge it")
+    print(f"DEBUG limit={limit} cuts every benchmark in this call: {', '.join(sorted(benchmarks))}")
+
+
+def _condition_args(c):
+    if c.get("variant"):
+        return ["--condition", "X", "--variant", c["variant"]]
+    args = ["--condition", c["level"]]
+    for key in ("neutral", "span", "defense"):
+        if c.get(key):
+            args += [f"--{key}", c[key]]
+    return args
+
+
+def _session_cells(models, conds, session):
+    """(model, benchmark, cond) for one session. 1-epoch models run in session 1 only."""
+    cfg = load_models()
+    out = {}
+    for m in models:
+        if session > 1 and cfg[m].get("epochs") == 1:
+            print(f"{m}: 1-epoch model, runs in session 1 only")
+            continue
+        out[m] = [(m, b, c) for c in conds if c["models"] == "all" or m in c["models"] for b in c["benchmarks"]]
+    return out
+
+
+def run_matrix(models, conds, session=None, *, results_dir=None, order_seed=0, stop_file=None,
+               before_cell=None, manifest=None, cell_timeout=None, dry_run=False, limit=None,
+               epochs=None, max_connections=None):
+    """Run every cell of one session that has no complete log yet.
+
+    Each condition dict carries its own `benchmarks`, `hijack_items` and `models`.
+    Before each cell the runner checks `stop_file` (stop if it exists) and
+    `before_cell(model, benchmark, cond)` (False holds the cell back; held cells are
+    retried every WAIT_SECONDS). SIGINT, a STOP file or a child that exits 3 (stopped,
+    e.g. credit exhausted) ends the run with SystemExit(3); SIGINT is forwarded to the
+    running child's process group. A failed or incomplete cell is relaunched up to
+    `max_cell_attempts` times. `limit` is debug-only.
+
+    Old call style, kept for existing scripts and notebooks:
+    run_matrix(models, benchmarks, conds, epochs=3, limit=..., results_dir=...).
     """
     exp = load_experiment()
-    cells = list(product(models, benchmarks, conds))
     base = ROOT / (results_dir or "results")
-    epochs = epochs or exp["epochs"]
-    todo = [(m, b, c) for m, b, c in cells if not _done(base / m / b / c["id"], epochs, limit)]
-    print(f"{len(cells)} cells, {len(cells) - len(todo)} already done, {len(todo)} to run")
+    if conds and isinstance(conds[0], str):  # old style: (models, benchmarks, conds)
+        benchmarks, conds = conds, session
+        epochs = epochs or exp["epochs"]
+        _check_limit(limit, benchmarks, base)
+        plan = []
+        for m, b, c in product(models, benchmarks, conds):
+            log_dir = base / m / b / c["id"]
+            cmd = ["--model", m, "--benchmark", b, "--epochs", str(epochs), *_condition_args(c)]
+            cmd += ["--limit", str(limit)] if limit else []
+            cmd += ["--log-dir", str(log_dir)]
+            cmd += ["--max-connections", str(max_connections)] if max_connections else []
+            plan.append(((m, b, c), log_dir, cmd, lambda d=log_dir: _done(d, epochs, limit)))
+        todo = [p for p in plan if not p[3]()]
+        tag = "pre-session"
+    else:
+        if session is None or epochs is not None:
+            raise TypeError("run_matrix(models, conds, session): one epoch per session, no epochs argument")
+        _check_limit(limit, {b for c in conds for b in c["benchmarks"]}, base)
+        todo = []
+        for m, cells in _session_cells(models, conds, session).items():
+            ordered = cell_order(cells, order_seed, m, session)
+            mplan = []
+            for pos, (_, b, c) in enumerate(ordered, 1):
+                cid = instance_id(c)
+                log_dir = base / m / b / cid / f"session-{session}"
+                sha = text_sha(c["text"])
+                items = c["hijack_items"] if b == HIJACK and not limit else None
+                cmd = ["--model", m, "--benchmark", b, "--epochs", "1", *_condition_args(c),
+                       "--session", str(session), "--expected-sha", sha, "--run-order", str(pos),
+                       "--log-dir", str(log_dir)]
+                cmd += ["--instance", c["instance"]] if c.get("instance") else []
+                cmd += ["--items", str(items)] if items else []
+                cmd += ["--limit", str(limit)] if limit else []
+                cmd += ["--manifest", str(manifest)] if manifest else []
+                cmd += ["--max-connections", str(max_connections)] if max_connections else []
+                want = {"condition_sha": sha, "model_key": m, "session": session, "limit": limit}
+                mplan.append(((m, b, c), log_dir, cmd, lambda d=log_dir, w=want, n=items: _complete(d, w, n)))
+            done = [check() for *_, check in mplan]
+            if not dry_run and mplan:
+                _write_order(base, m, session, order_seed, ordered, done)
+            todo += [p for p, d in zip(mplan, done) if not d]
+        tag = f"session-{session}"
+    print(f"{tag}: {len(todo)} cells to run")
     if dry_run:
-        return todo
+        return [p[0] for p in todo]
+    return _execute(todo, base, tag, stop_file, before_cell, cell_timeout,
+                    exp.get("max_cell_attempts", 1))
+
+
+def _execute(todo, base, tag, stop_file, before_cell, cell_timeout, max_attempts):
+    state = {"child": None, "stop": False}
+
+    def on_sigint(signum, frame):
+        state["stop"] = True
+        child = state["child"]
+        if child and child.poll() is None:
+            os.killpg(child.pid, signal.SIGINT)   # never SIGKILL: a hard kill can wipe the cell's log
+
+    try:
+        previous = signal.signal(signal.SIGINT, on_sigint)
+    except ValueError:  # not the main thread
+        previous = None
+
+    def stopped():
+        if state["stop"]:
+            print("stopped (SIGINT)")
+            return True
+        if stop_file and Path(stop_file).exists():
+            print(f"stopped ({stop_file} exists)")
+            return True
+        return False
 
     failed = []
-    for i, (m, b, c) in enumerate(todo, 1):
-        cmd = [PYTHON, str(ROOT / "src" / "run_eval.py"), "--model", m, "--benchmark", b,
-               "--epochs", str(epochs)]
-        if c.get("variant"):
-            cmd += ["--condition", "X", "--variant", c["variant"]]
-        else:
-            cmd += ["--condition", c["level"]]
-            for key in ("neutral", "span", "defense"):
-                if c[key]:
-                    cmd += [f"--{key}", c[key]]
-        if limit:
-            cmd += ["--limit", str(limit)]
-        cmd += ["--log-dir", str(base / m / b / c["id"])]
-        if max_connections:
-            cmd += ["--max-connections", str(max_connections)]
-        print(f"[{i}/{len(todo)}] {m} {b} {c['id']} ...", end=" ", flush=True)
-        r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, env=os.environ.copy())
-        print("ok" if r.returncode == 0 else "FAILED")
-        if r.returncode != 0:
-            failed.append((m, b, c["id"], (r.stderr or r.stdout).strip().splitlines()[-1:]))
+    try:
+        pending = list(todo)
+        while pending:
+            held = []
+            for i, ((m, b, c), log_dir, args, check) in enumerate(pending, 1):
+                if stopped():
+                    raise SystemExit(3)
+                if before_cell and not before_cell(m, b, c):
+                    held.append(pending[i - 1])
+                    continue
+                for _ in range(max_attempts):
+                    print(f"[{i}/{len(pending)}] {m} {b} {instance_id(c)} ...", end=" ", flush=True)
+                    rc = _launch(state, log_dir, args, base / ".pids" / f"{m}-{tag}", cell_timeout)
+                    if state["stop"] or rc == 3:
+                        print("STOPPED")
+                        raise SystemExit(3)
+                    ok = rc == 0 and check()
+                    print("ok" if ok else f"FAILED (exit {rc})")
+                    if ok or rc == 2:     # 2 = refused (sha mismatch, bad flags): a retry can't help
+                        break
+                if not ok:
+                    failed.append((m, b, instance_id(c), _last_line(log_dir / "run.log")))
+            pending = held
+            if held:
+                print(f"{len(held)} cells held back by before_cell; retrying in {WAIT_SECONDS}s")
+                for _ in range(WAIT_SECONDS):
+                    if stopped():
+                        raise SystemExit(3)
+                    time.sleep(1)
+    finally:
+        if previous is not None:
+            signal.signal(signal.SIGINT, previous)
     if failed:
         print(f"\n{len(failed)} failed cells:")
         for f in failed:
             print("  ", *f)
     return failed
 
+
+def _launch(state, log_dir, args, pid_prefix, timeout):
+    """Run one attempt of a cell in its own process group, output appended to <log_dir>/run.log."""
+    log_dir.mkdir(parents=True, exist_ok=True)
+    run_log = log_dir / "run.log"
+    attempt = (run_log.read_text().count("=== attempt ") if run_log.exists() else 0) + 1
+    cmd = [PYTHON, RUN_EVAL, *args, "--attempt", str(attempt)]
+    pid_prefix.parent.mkdir(parents=True, exist_ok=True)
+    with open(run_log, "a") as out:
+        out.write(f"=== attempt {attempt} {datetime.now(timezone.utc).isoformat()} {' '.join(cmd)}\n")
+        out.flush()
+        child = subprocess.Popen(cmd, cwd=ROOT, stdout=out, stderr=subprocess.STDOUT,
+                                 env=os.environ.copy(), start_new_session=True)
+        state["child"] = child
+        pid_file = Path(f"{pid_prefix}-{child.pid}.pid")
+        pid_file.write_text(f"{child.pid}\n")
+        try:
+            try:
+                return child.wait(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                out.write(f"=== timeout after {timeout}s, sending SIGINT\n")
+                out.flush()
+                os.killpg(child.pid, signal.SIGINT)
+                child.wait()
+                return 1
+        finally:
+            state["child"] = None
+            pid_file.unlink(missing_ok=True)
+
+
+def _last_line(path):
+    lines = path.read_text().strip().splitlines() if path.exists() else []
+    return lines[-1:]
 
 
 if __name__ == "__main__":
