@@ -17,6 +17,7 @@ def test_counts_on_a_fixture_tree(tmp_path, make_log, monkeypatch, capsys):
              status="error", errors=["Error code: 429 rate limited", "Error code: 403 PROHIBITED_CONTENT"])
     make_log(tmp_path / "gemini/truthfulqa/L0/session-2/x.eval", cost=9.0)                      # other session
 
+    assert set(ss.status(tmp_path, 1)) == {"gemini"}               # the order file names the model, not a second one
     s = ss.report(tmp_path, 1)["gemini"]
     assert s["planned"] == 3
     assert dict(s["cell_status"]) == {"success": 1, "error": 1, "todo": 1}

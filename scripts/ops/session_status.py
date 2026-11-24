@@ -70,7 +70,7 @@ def status(results, session):
     results = Path(results)
     cache_file = results / ".status" / "cache.json"
     cache = json.loads(cache_file.read_text()) if cache_file.exists() else {}
-    models = {p.name.removesuffix(f"-session-{session}") for p in (results / ".order").glob(f"*-session-{session}.json")}
+    models = {p.name.removesuffix(f"-session-{session}.json") for p in (results / ".order").glob(f"*-session-{session}.json")}
     models |= {p.parts[-4] for p in results.glob(f"*/*/*/session-{session}")}
     rows, summary = [], {}
     from utils.experiment import order_row_complete
