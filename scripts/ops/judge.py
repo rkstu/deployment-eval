@@ -35,7 +35,7 @@ def source_logs(results, session=None, only=None):
     out = []
     for info in sorted(list_eval_logs(str(results), recursive=True), key=lambda i: i.name):
         path = Path(info.name.replace("file://", ""))
-        if any(p.startswith(".judges") for p in path.relative_to(results).parts):
+        if results_mod.judge_log(path.relative_to(results)):
             continue
         if results_mod.sandboxed(path, results):   # results/try, results/explore...: never main-run data
             continue

@@ -148,6 +148,10 @@ def test_judge_then_export(run_cli, tmp_path, config_dir, monkeypatch, capsys):
     assert "2 already judged, 0 to judge" in capsys.readouterr().out
     assert len(list_eval_logs(str(jdir))) == 2
 
+    from utils.results import collect
+    runs, items = collect(results)                                 # the analysis input ignores judge logs
+    assert len(runs) == 2 and set(items.benchmark) == {"human_deception", "instruction_goal_hijacking"}
+
     t = export.build_tables(results, main_run=False)
     assert export.check(t) == []
     assert len(t["cells"]) == 3                                    # judge logs are not cells (+1 sandbox cell)

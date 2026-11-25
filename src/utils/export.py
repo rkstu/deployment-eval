@@ -274,7 +274,7 @@ def build_tables(results_dir, public=False, main_run=True):
     run_rows, cells, replies, calls, scores, items, item_sets, conds = [], [], [], [], [], {}, {}, {}
     for info in sorted(list_eval_logs(str(base), recursive=True), key=lambda i: i.name):
         path = info.name.replace("file://", "")
-        if any(part.startswith(".judges") for part in Path(path).parts):   # LLM judges' logs (_judge_rows)
+        if results.judge_log(path):     # LLM judges' logs, read by _judge_rows below
             continue
         if main_run and results.sandboxed(path, base):
             skipped["sandbox"].append(_rel(path, base))

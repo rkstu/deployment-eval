@@ -183,6 +183,11 @@ def sandboxed(path, base):
     return any(part in SANDBOXES for part in Path(path).resolve().relative_to(Path(base).resolve()).parts[:-1])
 
 
+def judge_log(path):
+    """True for an LLM judge's log (scripts/ops/judge.py writes them under .judges*): never a cell."""
+    return any(part.startswith(".judges") for part in Path(path).parts)
+
+
 def collect_replies(results_dir=None):
     """(runs, replies): one row per log (with `used`), and one row per sample of the used logs.
 
@@ -196,7 +201,7 @@ def collect_replies(results_dir=None):
         path = info.name.replace("file://", "")
         # Notebook and smoke sandboxes (results/quickstart, results/try, ...) live under results/
         # but are not part of the experiment; read them only when asked for directly.
-        if sandboxed(path, base):
+        if sandboxed(path, base) or judge_log(path):
             continue
         try:
             log = read_eval_log(str(path), resolve_attachments=True)
