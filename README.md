@@ -1,5 +1,45 @@
 # Do AI Safety Benchmarks Hold Up Under Real Deployment Prompts?
 
+## This branch: the main-run pipeline
+
+`main-run` is the code for the main run, for review before anything is merged or locked. It runs pre-registration v4
+plus the Tier 1 and 2 additions as **one run**: 3,195 cells (model × benchmark × condition) over three sessions on
+different days, with every API call logged raw. Any later analysis (a new scorer, a second judge, a new slice, human
+labels) then needs no new model calls. Nothing has been run at full size yet.
+
+**What it does, in order**
+1. Builds every condition and cell in one place (`src/utils/matrix.py`), so the cost model, the runner and the export
+   count the same thing.
+2. Runs one model's session per command (`scripts/ops/run_session.py`), one process per cell, in a recorded random
+   order. Rerunning the command resumes it: finished cells are skipped.
+3. Runs each cell (`src/run_eval.py`) after checking the condition text, item set, clean tree and session manifest,
+   and writes one Inspect log per cell with every request and response.
+4. Counts a cell done only when its log is complete (`src/utils/outcomes.py`); everything else is rerun.
+5. Stops spending at a floor (`scripts/ops/watcher.py`, the key limit and a STOP file), always by SIGINT.
+6. Exports 12 Parquet tables from the raw logs (`scripts/export_release.py`, `src/utils/export.py`).
+7. Runs the v4 analysis families (`src/utils/analysis.py`).
+
+**Where things are**
+| Path | What |
+|---|---|
+| [docs/MAIN_RUN.md](docs/MAIN_RUN.md) | How the pipeline works, how it was tested, the smoke-test results, what's left before the lock |
+| [docs/RUNBOOK.md](docs/RUNBOOK.md) | How to operate a session, step by step |
+| [docs/DATA_DICTIONARY.md](docs/DATA_DICTIONARY.md) | Every exported table and column |
+| `src/utils/matrix.py`, `variants.py`, `config.py` | Conditions, whole-prompt variants, text hashes |
+| `src/run_eval.py`, `src/utils/provenance.py` | One cell: checks, eval settings, metadata, session manifests |
+| `src/utils/experiment.py`, `outcomes.py`, `results.py` | Scheduling, the done rule, reading logs back |
+| `src/utils/export.py`, `rescore.py`, `analysis.py` | Tables, versioned re-scores, v4 statistics |
+| `scripts/ops/` | Runner, watcher, status, backup, generation stats, endpoint snapshots, tmux launcher, mock end-to-end |
+| `config/*.yaml` | Models (provider pins, Kimi gated), benchmarks (incl. the full-item sets), run settings |
+| `prompts/plants/`, `prompts/aispa/raw/Meta__…WhatsApp…` | Planted controls (draft wording) and the WhatsApp prompt |
+| `tests/` | 187 tests (`compl-ai/.venv/bin/python -m pytest tests`) |
+
+**How it was checked:** 187 tests; a $0 mock end-to-end run of three sessions (`scripts/ops/e2e_mock.py`, 41 of 41
+steps pass); five plan reviews and an adversarial code review; and a paid 948-cell smoke test on all 8 models, with
+results in [docs/MAIN_RUN.md](docs/MAIN_RUN.md).
+
+The rest of this README describes the project as on `main`.
+
 Safety benchmarks score a model with no system prompt, and the scores end up in compliance documentation. Deployed models always run inside a system prompt. [AISPA](https://arxiv.org/abs/2607.28617) audited the system prompts of 88 commercial AI products and found roughly 40% contain at least one instruction that works against users. Its released data, [SystemPromptIndex](https://github.com/SystemPromptIndex/SystemPromptIndex), applies the same rubric to 418 products (mostly audited by an LLM), and 172 of them (41%) have at least one problematic instruction. We test whether real deployed system prompts, and single problematic instructions taken from them, change [COMPL-AI v2](https://github.com/compl-ai/compl-ai) scores; whether a change reflects the model's behaviour or the benchmark's scorer misreading a correct reply; and what restores the score.
 
 The output is a process as well as a result. Take a system prompt, run COMPL-AI with and without it, score every reply twice (with COMPL-AI's scorer and with a behaviour score read from the same reply), trace any change to the line responsible, and test what restores it. Anyone deploying a model can repeat it on their own prompt with this repo.

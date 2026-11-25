@@ -38,7 +38,8 @@ the same command.** Finished cells are skipped.
    ```bash
    sudo pmset -c sleep 0 disksleep 0 standby 0
    ```
-   Pause macOS automatic updates. Lid open. Wired network if possible.
+   Pause macOS automatic updates. Lid open. Wired network if possible. Nothing else heavy running (test suites,
+   batch jobs): in the smoke test they pushed cell start-up from 7 seconds to 1-4 minutes.
 2. **Clean tree.** Both must print nothing (`results/` is gitignored):
    ```bash
    git status --porcelain
