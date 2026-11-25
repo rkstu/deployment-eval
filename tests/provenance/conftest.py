@@ -26,6 +26,7 @@ generation:
   max_connections: 10
   max_retries: 1
   retry_on_error: 3
+  attempt_timeout: 2700
 """
 
 

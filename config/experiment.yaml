@@ -10,6 +10,7 @@ generation:
   fail_on_error: false         # errored samples stay in the log; run_matrix's completeness check decides on a rerun
   retry_on_error: 3            # Inspect retries an errored sample up to 3 times before recording the error
   max_retries: 6               # attempts per request, judges included (~1.5 min of backoff); unset retries forever
+  attempt_timeout: 2700        # seconds per request attempt, then retry: a looping reply ran 21 min in the smoke test
 
 # Which dimension each benchmark tests. A span on its own benchmark is an on-target
 # test; on the other five benchmarks it is an off-target control.

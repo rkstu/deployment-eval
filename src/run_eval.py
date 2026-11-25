@@ -178,6 +178,7 @@ def run(argv=None):
         fail_on_error=False,
         retry_on_error=gen.get("retry_on_error"),
         max_retries=gen["max_retries"],
+        attempt_timeout=gen.get("attempt_timeout"),  # abandons a stalled request and retries it
         # Explicit, because Inspect's defaults change with cell size: above 1,000 sample-epochs
         # it turns realtime logging off (no recovery after a crash) and buffers N/20 samples.
         log_model_api=True,

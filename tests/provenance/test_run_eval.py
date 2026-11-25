@@ -44,6 +44,7 @@ def test_metadata_settings_and_trace(run_cli, tmp_path):
     cfg = log.eval.config
     assert (cfg.log_model_api, cfg.log_realtime, cfg.log_buffer, cfg.fail_on_error, cfg.retry_on_error) == (
         True, True, 10, False, 3)
+    assert log.plan.config.attempt_timeout == 2700   # a stalled request is abandoned and retried
 
     # Per sample: the system message reaches the model and the raw call, with timings (review A #1, #13).
     text = md["condition"]["text"]
