@@ -90,7 +90,8 @@ Logs are flushed every 10 samples (`log_buffer=10`), so a stop loses at most the
 948 cells: all 8 models × all 10 benchmark keys × a covering set of conditions (L0, both L1 neutrals, a D5/D6 L2,
 an L3 per benchmark group, the longest prompt (Grok), Gemini 3 F and its four variants, the plants, WhatsApp, the
 full-item arms, the drift probe), 10 items each. Logs go to `results/try/smoke`, which the export never counts as
-main-run data. Status at 03:40 UTC:
+main-run data. The raw logs and tables of the six finished models are in [smoke/2026-11-25/](../smoke/2026-11-25/).
+Status at 03:40 UTC:
 
 | Model | Cells done | Failed | Cost |
 |---|---|---|---|
