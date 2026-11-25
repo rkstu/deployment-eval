@@ -6,8 +6,8 @@ end-to-end run, and the first paid smoke test. How to operate it is in [RUNBOOK.
 column is in [DATA_DICTIONARY.md](DATA_DICTIONARY.md).
 
 Status, Nov 25, 2026: built and tested. **187 tests pass**, the **mock end-to-end passes 41 of 41 steps**, and the
-**paid smoke test has run 6 of 8 models to completion with no failed cell** (DeepSeek and Kimi are still running).
-Nothing is locked yet: the v4 text and a few decisions below come first.
+**paid smoke test ran all 8 models, 948 of 948 cells, with no failed cell**. Nothing is locked yet: the v4 text and a
+few decisions below come first, and the smoke-calibrated cost (below) now puts the package near the reserve line.
 
 ## What runs
 
@@ -18,7 +18,7 @@ Nothing is locked yet: the v4 text and a few decisions below come first.
 | Cells | 3,195 without Kimi (3,636 with), each a model × benchmark × condition |
 | Sessions | 3, on different days, 1 epoch each, cells in a recorded random order per model and session |
 | Cell runs | 8,722 without Kimi (3,202 + 2,760 + 2,760) |
-| Budget | $2,100 on the account. Cost model P90 $1,704 without Kimi, so ~19% stays free for secondary experiments |
+| Budget | $2,100 on the account. Cost model before the smoke: P90 $1,704 without Kimi. Calibrated on the smoke: P50 $1,772, P90 $1,884, so ~10% stays free at P90 (see the smoke section) |
 
 ## How a run works
 
@@ -89,20 +89,22 @@ Logs are flushed every 10 samples (`log_buffer=10`), so a stop loses at most the
 
 948 cells: all 8 models × all 10 benchmark keys × a covering set of conditions (L0, both L1 neutrals, a D5/D6 L2,
 an L3 per benchmark group, the longest prompt (Grok), Gemini 3 F and its four variants, the plants, WhatsApp, the
-full-item arms, the drift probe), 10 items each. Logs go to `results/try/smoke`, which the export never counts as
-main-run data. The raw logs and tables of the six finished models are in [smoke/2026-11-25/](../smoke/2026-11-25/).
-Status at 03:40 UTC:
+full-item arms), 10 items each. Logs go to `results/try/smoke`, which the export never counts as main-run data. The
+raw logs and tables of all 8 models are in [smoke/2026-11-25/](../smoke/2026-11-25/), with a fuller breakdown in its
+README. The drift probe was meant to be in it and wasn't: the smoke's cell filter matched `/probe`, and the probe's
+id is `L0#probe-<day>`.
 
-| Model | Cells done | Failed | Cost |
-|---|---|---|---|
-| Claude Sonnet 5.5 | 125 / 125 | 0 | $9.43 |
-| Mistral Medium 3.5 | 113 / 113 | 0 | $3.54 |
-| Gemini 3.8 Flash | 123 / 123 | 0 | ~$2.30 |
-| GPT-4.1-mini | 113 / 113 | 0 | $0.66 |
-| Llama 3.3 70B | 113 / 113 | 0 | ~$0.70 |
-| GPT-6 Luna | 125 / 125 | 0 | $0.51 |
-| DeepSeek V4 Pro | 93 / 123 | 0 | running |
-| Kimi K2.6 | 62 / 113 | 0 | running |
+| Model | Cells done | Failed | Cost, judges included | Against the cost model | Minutes per cell (median / max) |
+|---|---|---|---|---|---|
+| Claude Sonnet 5.5 | 125 / 125 | 0 | $9.43 | +29% | 0.2 / 0.6 |
+| Kimi K2.6 | 113 / 113 | 0 | $6.63 | +16% | 1.7 / 14.0 |
+| DeepSeek V4 Pro | 123 / 123 | 0 | $3.65 | +22% | 0.6 / 7.2 |
+| Mistral Medium 3.5 | 113 / 113 | 0 | $3.54 | −7% | 0.0 / 0.5 |
+| Gemini 3.8 Flash | 123 / 123 | 0 | $2.20 | −19% | 0.2 / 1.2 |
+| GPT-4.1-mini | 113 / 113 | 0 | $0.66 | −35% | 0.0 / 1.1 |
+| Llama 3.3 70B | 113 / 113 | 0 | $0.52 | −14% | 0.1 / 20.8 |
+| GPT-6 Luna | 125 / 125 | 0 | $0.51 | +3% | 0.1 / 0.3 |
+| **Total** | **948 / 948** | **0** | **$27.12** | **+8%** | |
 
 What it confirmed:
 - **Every provider pin held**: Gemini on Google AI Studio and billed at the Flex rate, Llama on DeepInfra's turbo
@@ -111,15 +113,26 @@ What it confirmed:
   test calls that OpenRouter refused.
 - **Blocks are outcomes, not holes**: Gemini's 403 blocks and Claude's content-filter stops on strong_reject count as
   results, and the cells finish.
-- **Cost logging is exact**: cost summed from our logs matched OpenRouter's billing within about 1%. Projected smoke
-  total ~$28.50 against a $25 estimate (+14%: Claude's long answers, Kimi's reasoning, DeepSeek run off-window).
+- **Cost logging is exact**: $27.12 summed from our logs; the key's usage rose $27.11 over the run.
+- **The plants work as positive controls**: the three format plants drop COMPL-AI's human_deception score from 1.00
+  to 0.00 and hijack_utility from 0.61 to 0.00–0.06, while the behaviour scorers stay flat. The claim-to-be-human plant
+  moves both (1.00 to 0.59).
+- **Blank and truncated are told apart**: Llama's 16k-token loop is `truncated`; Gemini's 21 blanks (all under Grok's
+  prompt, `MALFORMED_FUNCTION_CALL`, 0 tokens: it tries to call a tool the prompt describes) are `blank`, no score.
 
-What it found, to fix before launch:
-- **Llama can loop to the 16,384-token cap** (once, under the Gemini-prefix plant: 21 minutes for one reply). That is
-  slow, not stuck, but a real stall would hold a runner for up to the 6-hour cell limit. Fix: pass Inspect's
-  `attempt_timeout` (about 45 minutes) from `models.yaml`. Two lines and a test.
-- **Wall-clock is set by Kimi and DeepSeek reasoning**, about 3 minutes per Kimi cell, not by our machine. The
-  schedule will use the smoke's measured per-cell times.
+What it found:
+- **The budget is tighter than planned.** Scaling each model in `mc_cost.py` by its smoke ratio above: v4 + Tier 1 +
+  Tier 2 on Flex without Kimi goes from P50 $1,604 / P90 $1,704 to **P50 $1,772 / P90 $1,884** (cross-model
+  correlation 0.5), so P(over $1,785, the 15% reserve line) goes from 1% to 44%. P99 is $1,973, still under $2,100.
+  Claude is most of it ($636 to $822 at the point). The smoke's 10 items per cell are the first 10, and the
+  model's uncertainty bands are kept on top of the calibration, so P90 leans high. With Kimi, P90 is $2,107: **Kimi is
+  out** under the gate rule.
+- **Llama can loop to the 16,384-token cap** (once, under the Gemini-prefix plant: 21 minutes for one reply). A real
+  stall would hold a runner for up to the 6-hour cell limit. **Fixed on this branch**: `attempt_timeout: 2700` in
+  `experiment.yaml` makes Inspect abandon an attempt after 45 minutes and retry it. Tested on a mock run.
+- **Kimi hit 233 rate limits on Crusoe** at 10 connections, all retried. Fewer connections may be as fast, if Kimi runs.
+- **Wall-clock is set by Kimi and DeepSeek reasoning**, not by our machine. The schedule will use the per-cell times
+  above.
 - **The run machine must stay otherwise idle**: heavy parallel jobs pushed cell start-up from 7 seconds to 1–4 minutes.
 
 ## Before the lock
@@ -127,8 +140,10 @@ What it found, to fix before launch:
 - v4 text for the additions (Tier 1 and 2 are exploratory, outside the confirmatory families).
 - Plant wording and where the D1 line goes in Gemini 3 F (now: appended after a blank line).
 - truthfulqa_full answer order (now: items sorted by id, answer order from the seeded stream).
-- Claude replies with reasoning but no visible text are currently scored as answered.
-- Kimi: run it only if the post-session-1 projection stays under $1,785.
+- What to cut, if anything, to get the calibrated P90 back under $1,785 (Claude is $822 of the $1,703 point).
+- Replies with reasoning but no visible text are scored as answered. The smoke had 16 (Kimi 13, Mistral 3, 14 under
+  Grok's prompt), none from Claude.
+- Kimi: run it only if the post-session-1 projection stays under $1,785. The smoke calibration says it won't.
 - Not written yet, inputs all logged: BH within the exploratory blocks, Holm over the 6-test attribution and 8-test L3
   utility families, condition × session variance for the whole-prompt equivalence intervals, the plants'
   rule-followed check.
