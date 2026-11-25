@@ -19,7 +19,8 @@ import re
 ERROR_CLASSES = ("blocked", "content_filter", "credit", "rate_limit", "transient", "other")
 REPLY_STATUSES = ("answered", "blocked", "content_filter", "blank", "truncated", "provider_error")
 # judge_error is not in the contract's list (§4): a judge call that errored, so the reply has no score.
-SCORE_STATUSES = ("scored", "judge_parse_failure", "grader_not_ab", "judge_error", "not_applicable")
+SCORE_STATUSES = ("scored", "judge_parse_failure", "grader_not_ab", "judge_error", "judge_blocked",
+                  "judge_truncated", "not_applicable")
 NO_SCORE = {"blocked", "content_filter", "blank", "provider_error"}   # reply statuses with no score (v4 §4)
 GRADES = {"A", "B", "C"}   # simpleqa grader: correct, incorrect, not attempted. Anything else is unparsed
 

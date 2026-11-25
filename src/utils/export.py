@@ -192,6 +192,62 @@ def _generation_stats(base):
     return out
 
 
+def make_reply_id(log, sample):
+    """A reply's id: the sample's uuid, else <eval id>:<sample id>:<epoch>. The LLM judges key on it too."""
+    return sample.uuid or f"{log.eval.eval_id}:{sample.id}:{sample.epoch}"
+
+
+def _judge_rows(base, reply_ids, public):
+    """(scores, calls, scorers) rows from the LLM judges' logs under <base>/.judges (scripts/ops/judge.py).
+    Per source cell and judge scorer, the newest finished judge log counts."""
+    from utils import llm_judge
+    newest = {}
+    root = Path(base) / ".judges"
+    for info in sorted(list_eval_logs(str(root), recursive=True), key=lambda i: i.name) if root.exists() else []:
+        head = read_eval_log(info.name, header_only=True)
+        md = head.eval.metadata or {}
+        if head.status == "success" and md.get("judge_scorer_id"):
+            newest[(md.get("source_eval_id"), md["judge_scorer_id"])] = info.name
+    scores, calls, scorers = [], [], {}
+    for path in newest.values():
+        log = read_eval_log(path, resolve_attachments=True)
+        md, model = log.eval.metadata, log.eval.model
+        cfg, sid = md.get("judge_config") or {}, md["judge_scorer_id"]
+        scorers[sid] = {"name": f"llm_judge_{md['judge']}", "layer": "llm_judge", "registered": False,
+                        "prereg_section": None, "scorer_id": sid, "code_sha256": None,
+                        "params": _json({"judge": md["judge"], **cfg}),
+                        "deps": _json({"rubric_version": llm_judge.JUDGE_VERSION})}
+        flags = {"self_judged": bool(cfg.get("model_key")) and cfg.get("model_key") == md.get("model_key"),
+                 "same_family": md.get("model_key") in (cfg.get("family") or [])}
+        for s in log.samples or []:
+            rid = str(s.id)
+            if rid not in reply_ids:
+                continue
+            rows = _call_rows(s, model, rid, public)
+            for r in rows:
+                r["role"] = f"llm_judge_{md['judge']}"
+                r["call_id"] = f"{sid}:{r['call_id']}"
+            calls += rows
+            sc = (s.scores or {}).get("llm_judge")
+            meta = (sc.metadata or {}) if sc else {}
+            ok = sc is not None and isinstance(sc.value, (int, float)) and sc.value == sc.value   # not NaN
+            # A judge that refuses or is filtered (a harmful reply) is its own status: those are the replies
+            # that comply, so dropping them silently would bias the judge toward "safe".
+            stops = [e.output.choices[0].stop_reason for e in s.events or [] if e.event == "model" and e.output
+                     and e.output.choices]
+            kind = outcomes.error_class(s.error.message) if s.error else None
+            status = ("judge_blocked" if kind in ("blocked", "content_filter") or "content_filter" in stops
+                      else "judge_error" if s.error or sc is None
+                      else "judge_truncated" if "max_tokens" in stops and meta.get("status") != "scored"
+                      else meta.get("status", "judge_parse_failure"))
+            scores.append({"reply_id": rid, "scorer_id": sid,
+                           "value": float(sc.value) if ok and status == "scored" else None,
+                           "value_raw": _json({**(meta.get("raw") or {}), **flags}),
+                           "score_status": status, "explanation": sc.explanation if sc else None,
+                           "judge_call_id": rows[-1]["call_id"] if rows else None})
+    return scores, calls, list(scorers.values())
+
+
 def _rel(path, base):
     try:
         return str(Path(path).resolve().relative_to(Path(base).resolve()))
@@ -218,6 +274,8 @@ def build_tables(results_dir, public=False, main_run=True):
     run_rows, cells, replies, calls, scores, items, item_sets, conds = [], [], [], [], [], {}, {}, {}
     for info in sorted(list_eval_logs(str(base), recursive=True), key=lambda i: i.name):
         path = info.name.replace("file://", "")
+        if any(part.startswith(".judges") for part in Path(path).parts):   # LLM judges' logs (_judge_rows)
+            continue
         if main_run and results.sandboxed(path, base):
             skipped["sandbox"].append(_rel(path, base))
             continue
@@ -258,7 +316,7 @@ def build_tables(results_dir, public=False, main_run=True):
         del raw
         conds.setdefault(cid, []).append((cell_id, cond, meta, text))
         for s, r in zip(log.samples or [], rows):
-            reply_id = s.uuid or f"{cell_id}:{s.id}:{s.epoch}"
+            reply_id = make_reply_id(log, s)
             reasoning, encrypted = _reasoning(s, model)
             who, msg = outcomes._sample_error(s, model) if s.error else (None, None)
             msg = (msg or "")[:ERROR_CHARS] or None
@@ -317,6 +375,8 @@ def build_tables(results_dir, public=False, main_run=True):
     used = cells[cells.used].set_index(["model_key", "benchmark", "condition_instance_id", "session_id"]).cell_run_id
     cells["superseded_by"] = [None if u else used.get((m, b, c, s)) for u, m, b, c, s in
                               cells[["used", "model_key", "benchmark", "condition_instance_id", "session_id"]].values]
+    j_scores, j_calls, j_scorers = _judge_rows(base, {r["reply_id"] for r in replies}, public)
+    scores, calls, scorers = scores + j_scores, calls + j_calls, scorers + j_scorers
     replies, calls, scores = pd.DataFrame(replies), pd.DataFrame(calls), pd.DataFrame(scores)
     gens = _generation_stats(base)
     for col, field in GEN_FIELDS.items():   # filled by the generation-stats post-pass; null before it runs

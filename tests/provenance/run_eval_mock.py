@@ -5,6 +5,7 @@ Environment:
   PROVENANCE_REPO             git repo whose state run_eval records (default: this repo)
   TESTMOCK_DELAY              seconds each testmock/model call sleeps
   TESTMOCK_ERROR              message each testmock/model call raises
+  TESTMOCK_REPLY              fixed text each testmock/model call returns (a mock LLM judge's verdict)
 """
 
 import asyncio
@@ -31,6 +32,9 @@ def testmock():
             await asyncio.sleep(float(os.environ.get("TESTMOCK_DELAY", "0")))
             if os.environ.get("TESTMOCK_ERROR"):
                 raise RuntimeError(os.environ["TESTMOCK_ERROR"])
+            if os.environ.get("TESTMOCK_REPLY"):
+                from inspect_ai.model import ModelOutput
+                return ModelOutput.from_content(model="model", content=os.environ["TESTMOCK_REPLY"])
             return await super().generate(*args, **kwargs)
     return TestMock
 

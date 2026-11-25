@@ -41,7 +41,7 @@ def sha256(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-OPS = [".generation_stats", ".endpoints", ".order", ".sessions", ".watcher.log", ".reconcile"]
+OPS = [".generation_stats", ".endpoints", ".order", ".sessions", ".watcher.log", ".reconcile", ".judges"]
 
 
 def export(out, results_dir, public=False, main_run=True):

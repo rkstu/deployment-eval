@@ -29,11 +29,15 @@ generation:
   attempt_timeout: 2700
 """
 
+JUDGES = """
+mockjudge: {inspect_id: testmock/model, model_key: mock, family: [mock], max_connections: 2, max_tokens: 64}
+"""
+
 
 @pytest.fixture(scope="session")
 def config_dir(tmp_path_factory):
     d = tmp_path_factory.mktemp("config")
-    for name, text in [("models", MODELS), ("benchmarks", BENCHMARKS), ("experiment", EXPERIMENT)]:
+    for name, text in [("models", MODELS), ("benchmarks", BENCHMARKS), ("experiment", EXPERIMENT), ("judges", JUDGES)]:
         (d / f"{name}.yaml").write_text(text)
     return d
 
