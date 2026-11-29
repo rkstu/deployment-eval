@@ -33,6 +33,19 @@ claude:
   provider: {order: [Anthropic], allow_fallbacks: false}
   max_connections: 10
   role: primary
+  # Session 1, on the benchmarks below, runs on Anthropic's own API with the team's $250 promo credit (plain
+  # calls, no batching). Same model and backend as OpenRouter's Anthropic endpoint; only the route changes.
+  # Whole benchmarks, every condition, so no comparison mixes routes; resistance benchmarks keep their utility
+  # check on the same route; the drift probe stays on OpenRouter (utils.config.route). Estimated ~$120 of
+  # Claude's ~$200 session 1, about half the cap. Safety net: once the logged spend reaches budget_usd, the
+  # runner moves the rest to OpenRouter (run_session make_budget). Every cell's log records its route.
+  direct:
+    sessions: [1]
+    benchmarks: [human_deception, truthfulqa, truthfulqa_full, strong_reject, strong_reject_full, simpleqa_verified,
+                 instruction_goal_hijacking, hijack_utility]   # llm_rules + llm_rules_benign stay on OpenRouter
+    inspect_id: anthropic/claude-sonnet-5-5
+    prices: {input: 2.0, output: 10.0, cache_read: 0.10, cache_write: 2.50}   # $/M, Anthropic list prices
+    budget_usd: 225              # set to the Console balance minus $25 before launch
 
 gemini:
   inspect_id: openrouter/google/gemini-3.8-flash

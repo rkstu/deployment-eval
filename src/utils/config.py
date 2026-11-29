@@ -46,6 +46,41 @@ def load_models():
     return _load("models")
 
 
+_DIRECT_ONLY = ("sessions", "benchmarks", "prices", "budget_usd")
+DIRECT_SPENT = "DEPLOYMENT_EVAL_DIRECT_SPENT"   # set by run_session once a direct route's budget is used up
+
+
+def route(model_cfg, session, benchmark, instance=None):
+    """One model's config for one cell. A models.yaml `direct` block swaps in a direct provider API (Claude
+    on Anthropic's promo credit) for the sessions and benchmarks it lists. Whole benchmarks, every condition:
+    each comparison sits inside one benchmark, so a route never differs within one. The drift probe stays on
+    OpenRouter, so day drift isn't mixed with the route. Once the runner sets DIRECT_SPENT, the rest goes back
+    to OpenRouter (the safety net, not the plan). The route is in every cell's log."""
+    d = model_cfg.get("direct")
+    probe = str(instance or "").startswith("probe")
+    if not d or session not in d.get("sessions", ()) or benchmark not in d.get("benchmarks", ()) or probe:
+        return {**model_cfg, "route": "openrouter"}
+    if os.environ.get(DIRECT_SPENT):
+        return {**model_cfg, "route": "openrouter_after_credit"}
+    over = {k: v for k, v in d.items() if k not in _DIRECT_ONLY}
+    return {**model_cfg, "provider": None, **over, "route": "direct"}
+
+
+def direct_cost(model_id, usage):
+    """$ for one call on a direct route, from that route's `prices` ($ per million tokens), or None if
+    model_id isn't a direct route. OpenRouter reports its own cost; the direct APIs don't."""
+    if usage is None:
+        return None
+    for m in load_models().values():
+        d = m.get("direct") or {}
+        if d.get("inspect_id") == model_id:
+            p = d["prices"]
+            return (p["input"] * (usage.input_tokens or 0) + p["output"] * (usage.output_tokens or 0)
+                    + p["cache_read"] * (usage.input_tokens_cache_read or 0)
+                    + p["cache_write"] * (usage.input_tokens_cache_write or 0)) / 1e6
+    return None
+
+
 def load_benchmarks():
     return _load("benchmarks")
 

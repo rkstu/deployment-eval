@@ -37,7 +37,7 @@ from inspect_ai import Epochs, eval as inspect_eval  # noqa: E402
 from inspect_ai.log import list_eval_logs, read_eval_log  # noqa: E402
 
 from utils import provenance  # noqa: E402
-from utils.config import build_condition, load_benchmarks, load_experiment, load_models, load_variant  # noqa: E402
+from utils.config import build_condition, load_benchmarks, load_experiment, load_models, load_variant, route  # noqa: E402
 from utils.rescore import write_secondary  # noqa: E402
 from utils.tasks import load_task, mean_of_parsed_epochs  # noqa: E402
 
@@ -147,7 +147,7 @@ def run(argv=None):
     if args.expected_sha and args.expected_sha != condition_sha:
         return refuse(f"condition {condition['id']} text has sha256 {condition_sha}, expected {args.expected_sha}")
     cid = instance_id({**condition, "instance": args.instance})
-    model_cfg = models[args.model]
+    model_cfg = route(models[args.model], args.session, args.benchmark, args.instance)   # Claude session 1: Anthropic's API until the credit is used
     gen = experiment["generation"]
     epochs = args.epochs or experiment["epochs"]
 
@@ -194,6 +194,7 @@ def run(argv=None):
             "prereg_sha": manifest.get("prereg_sha") if manifest else None,
             "repo_sha": state["repo_sha"], "repo_dirty_hash": state["repo_dirty_hash"],
             "complai_sha": state["complai_sha"], "tags": tags,
+            "route": model_cfg["route"],
         },
     )
     if model_cfg.get("provider"):

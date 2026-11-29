@@ -155,3 +155,36 @@ def test_claim_refuses_a_second_runner_and_a_live_orphan(tmp_path, monkeypatch):
     monkeypatch.setattr(rs, "is_our_child", lambda pid: False)          # stale pid file: fine
     assert rs.claim(tmp_path, "gpt", 1) is None
     rs.release()
+
+
+def test_budget_moves_a_direct_route_to_openrouter_and_leaves_others_alone(tmp_path, capsys):
+    from utils.config import DIRECT_SPENT
+    cfg = {"claude": {"direct": {"sessions": [1], "budget_usd": 10}}, "gpt": {}}
+
+    def log(name, cost, refused=False):
+        p = tmp_path / "claude" / "b" / name / "session-1" / "x.eval"
+        p.parent.mkdir(parents=True)
+        p.write_text(f"{cost} {int(refused)}")
+
+    log("L0", 4.0)
+    log("L1", 5.0)
+    reads, env = [], {}
+
+    def cost(p):
+        reads.append(p)
+        c, r = p.read_text().split()
+        return float(c), r == "1"
+
+    check = rs.make_budget(tmp_path, 1, cfg, cost=cost, env=env)
+    assert check("claude", "b", {}) is True and len(reads) == 2 and DIRECT_SPENT not in env   # $9 < $10
+    assert check("claude", "b", {}) is True and len(reads) == 2                               # each log read once
+    assert check("gpt", "b", {}) is True and DIRECT_SPENT not in env
+    assert rs.make_budget(tmp_path, 2, cfg, cost=cost, env={})("claude", "b", {}) is True     # session 2: OpenRouter
+    log("L2", 1.5)
+    assert check("claude", "b", {}) is True and env[DIRECT_SPENT] == "1"                      # $10.50: swap
+    assert "rest of the session runs on OpenRouter" in capsys.readouterr().out
+    env2 = {}
+    log("L3", 0.0, refused=True)
+    rs.make_budget(tmp_path, 1, {"claude": {"direct": {"sessions": [1], "budget_usd": 999}}}, cost=cost, env=env2)(
+        "claude", "b", {})
+    assert env2[DIRECT_SPENT] == "1"                                                          # a credit refusal swaps too

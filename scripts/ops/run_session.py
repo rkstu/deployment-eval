@@ -62,6 +62,52 @@ def make_gate(stop_file, now=utcnow, sleep=time.sleep, step=60, stopping=_stoppi
     return before_cell
 
 
+def log_cost(path):
+    """(logged $ on a direct route, any call refused for credit) for one cell's log, errored attempts included."""
+    from _ops import model_calls, read_log
+    from utils.config import direct_cost
+    from utils.outcomes import error_class
+    log = read_log(path)
+    if not log:
+        return 0.0, False
+    calls = [ev for _, ev in model_calls(log)]
+    spent = sum(direct_cost(ev.model, ev.output.usage if ev.output else None) or 0 for ev in calls)
+    return spent, any(ev.error and error_class(ev.error) == "credit" for ev in calls)
+
+
+def make_budget(results, session, cfg, cost=log_cost, env=None):
+    """before_cell guard for a model on a direct route this session (models.yaml `direct`): before each cell,
+    sums the logged cost of its session's logs so far. Once it reaches `budget_usd`, or a call was refused for
+    credit, it sets DIRECT_SPENT so this and every later cell runs on OpenRouter (utils.config.route), and the
+    promo credit never runs dry mid-cell. Cells run one at a time per runner, so every log it reads is
+    finished; each is read once."""
+    import os
+    from utils.config import DIRECT_SPENT
+    env = os.environ if env is None else env
+    seen = {}
+
+    def check(model, benchmark, cond):
+        d = cfg[model].get("direct")
+        if not d or session not in d.get("sessions", ()) or env.get(DIRECT_SPENT):
+            return True
+        for p in sorted(Path(results, model).glob(f"*/*/session-{session}/*.eval")):
+            if p not in seen:
+                seen[p] = cost(p)
+        spent = sum(c for c, _ in seen.values())
+        refused = any(r for _, r in seen.values())
+        if spent >= d["budget_usd"] or refused:
+            why = "a call was refused for credit" if refused else f"budget ${d['budget_usd']}"
+            print(f"{model} session {session}: ${spent:.2f} logged on the direct route ({why}); "
+                  f"the rest of the session runs on OpenRouter", flush=True)
+            env[DIRECT_SPENT] = "1"   # run_eval children inherit it
+        return True
+    return check
+
+
+def chain(*gates):
+    return lambda m, b, c: all(g(m, b, c) for g in gates)
+
+
 def claim(results, model, session):
     """Lock <results>/.locks/<model>-s<S>.lock and check no cell of it is still running (an orphan of a
     runner that died). Returns an error message, or None once the lock is held."""
@@ -180,7 +226,8 @@ def _run(args, models, results, stop_file, manifest):
         c = session_conditions()
         return keep_only(c, args.only) if args.only else c
 
-    kwargs = dict(results_dir=str(results), stop_file=stop_file, before_cell=make_gate(stop_file),
+    gate = chain(make_gate(stop_file), make_budget(results, args.session, cfg))
+    kwargs = dict(results_dir=str(results), stop_file=stop_file, before_cell=gate,
                   manifest=manifest, limit=args.limit, include_gated=args.include_gated, cell_timeout=timeout,
                   max_failed_in_a_row=MAX_FAILED_IN_A_ROW)
     if args.dry_run:

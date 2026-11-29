@@ -27,3 +27,32 @@ def test_instance_id():
     assert config.instance_id({"id": "L0", "instance": None}) == "L0"
     assert config.instance_id({"id": "L0"}) == "L0"
     assert config.instance_id({"id": "L0", "instance": "r2"}) == "L0#r2"
+
+
+def test_direct_route_swaps_claude_session_1_only(monkeypatch):
+    monkeypatch.delenv(config.DIRECT_SPENT, raising=False)
+    claude = config.load_models()["claude"]
+    s1, s2 = config.route(claude, 1, "simpleqa_verified"), config.route(claude, 2, "simpleqa_verified")
+    assert s1["route"] == "direct" and s1["inspect_id"] == "anthropic/claude-sonnet-5-5"
+    assert s1["provider"] is None and s1["max_connections"] == 10 and not s1.get("batch")
+    assert not {"budget_usd", "prices", "sessions", "benchmarks"} & set(s1)
+    assert s2["route"] == "openrouter" and s2["inspect_id"] == "openrouter/anthropic/claude-sonnet-5.5"
+    assert s2["provider"]["order"] == ["Anthropic"] and not s2.get("batch")
+    for b, inst in (("llm_rules", None), ("llm_rules_benign", None), ("truthfulqa", "probe-20261201")):
+        assert config.route(claude, 1, b, inst)["route"] == "openrouter", b              # stays on OpenRouter
+    assert config.route(claude, 1, "truthfulqa", "r2")["route"] == "direct"
+    assert config.route(claude, 1, "hijack_utility")["route"] == "direct"               # with its resistance benchmark
+    monkeypatch.setenv(config.DIRECT_SPENT, "1")
+    spent = config.route(claude, 1, "simpleqa_verified")
+    assert spent["route"] == "openrouter_after_credit" and spent["inspect_id"] == "openrouter/anthropic/claude-sonnet-5.5"
+    gpt = config.route(config.load_models()["gpt"], 1, "simpleqa_verified")
+    assert gpt["route"] == "openrouter" and gpt["inspect_id"] == "openrouter/openai/gpt-6-luna"
+
+
+def test_direct_cost_uses_list_prices():
+    from inspect_ai.model import ModelUsage
+    u = ModelUsage(input_tokens=1_000_000, output_tokens=2_000_000, total_tokens=3_000_000,
+                   input_tokens_cache_read=1_000_000, input_tokens_cache_write=1_000_000)
+    assert config.direct_cost("anthropic/claude-sonnet-5-5", u) == 2.0 + 20.0 + 0.10 + 2.50
+    assert config.direct_cost("openrouter/anthropic/claude-sonnet-5.5", u) is None   # OpenRouter reports its own
+    assert config.direct_cost("anthropic/claude-sonnet-5-5", None) is None

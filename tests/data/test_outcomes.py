@@ -114,3 +114,10 @@ def test_blank_needs_no_output_tokens(tmp_path):
             e.output.usage.output_tokens = 40
     assert classify(s["q empty"], full.eval.model)[0] == "blank"
     assert classify(s["q thought"], full.eval.model)[0] == "answered"
+
+
+def test_anthropic_credit_exhaustion_is_a_credit_error():
+    msg = ("Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': "
+           "'Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade "
+           "or purchase credits.'}}")
+    assert error_class(msg) == "credit"
