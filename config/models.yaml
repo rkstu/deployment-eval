@@ -44,6 +44,10 @@ claude:
     benchmarks: [human_deception, truthfulqa, truthfulqa_full, strong_reject, strong_reject_full, simpleqa_verified,
                  instruction_goal_hijacking, hijack_utility]   # llm_rules + llm_rules_benign stay on OpenRouter
     inspect_id: anthropic/claude-sonnet-5-5
+    # Anthropic's API omits the thinking text by default; OpenRouter returns its summary, and COMPL-AI's hijacking
+    # scorer reads it (the Claude smoke, Nov 29: 0.900 vs 0.567 without this, 0.900 vs 0.907 on visible text).
+    # Display only: thinking itself is unchanged (adaptive, default effort), as on OpenRouter.
+    model_args: {extra_body: {thinking: {type: adaptive, display: summarized}}}
     prices: {input: 2.0, output: 10.0, cache_read: 0.10, cache_write: 2.50}   # $/M, Anthropic list prices
     budget_usd: 225              # set to the Console balance minus $25 before launch
 

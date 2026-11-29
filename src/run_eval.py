@@ -199,6 +199,8 @@ def run(argv=None):
     )
     if model_cfg.get("provider"):
         eval_kwargs["model_args"] = {"provider": model_cfg["provider"]}
+    if model_cfg.get("model_args"):   # the direct route's request settings (models.yaml `direct`)
+        eval_kwargs["model_args"] = {**eval_kwargs.get("model_args", {}), **model_cfg["model_args"]}
     if model_cfg.get("timeout"):
         eval_kwargs["timeout"] = model_cfg["timeout"]
     if condition["text"]:
