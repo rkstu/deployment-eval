@@ -301,7 +301,8 @@ def build_tables(results_dir, public=False, main_run=True):
         raw = Path(path).read_bytes()
         cells.append({
             "cell_run_id": cell_id, "session_id": run["session"], "model_key": run["model"], "model_id": model,
-            "provider_pin": _json(log.eval.model_args), "benchmark": bench, "condition_instance_id": cid,
+            "provider_pin": _json(log.eval.model_args),
+            "route": meta.get("route") or ("openrouter" if model.startswith("openrouter/") else None), "benchmark": bench, "condition_instance_id": cid,
             "item_set_id": set_id, "epochs": run["epochs"], "run_order_pos": meta.get("run_order"),
             "attempt": meta.get("attempt"), "status": log.status, "created": log.eval.created,
             "completed": log.stats.completed_at if log.stats else None, "n_samples": run["n_samples"],

@@ -28,7 +28,8 @@ GRADES = {"A", "B", "C"}   # simpleqa grader: correct, incorrect, not attempted.
 _CLASSES = [
     ("content_filter", r"content[_ ]filter"),
     ("credit", r"Error(?: code:)? 402|'code': 402|requires more credits|in_flight_budget|[Ii]nsufficient credits"
-               r"|[Kk]ey limit exceeded|credit balance is too low"),   # the last: Anthropic's own API
+               r"|[Kk]ey limit exceeded|credit balance is too low|reached your specified API usage limits"),
+               # the last two: Anthropic's own API (credit used up; the org's monthly spend limit)
     ("blocked", r"Error(?: code:)? 403|'code': 403|blocked the (?:request|response)|PROHIBITED_CONTENT"
                 r"|requires moderation|flagged for"),
     ("rate_limit", r"Error(?: code:)? 429|'code': 429|[Rr]ate.?limit|Too Many Requests"),

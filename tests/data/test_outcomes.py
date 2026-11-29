@@ -121,3 +121,6 @@ def test_anthropic_credit_exhaustion_is_a_credit_error():
            "'Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade "
            "or purchase credits.'}}")
     assert error_class(msg) == "credit"
+    limit = ("Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': "
+             "'You have reached your specified API usage limits. You will regain access on 2026-12-01 at 00:00 UTC.'}}")
+    assert error_class(limit) == "credit"   # the org's monthly spend limit: stop, don't retry

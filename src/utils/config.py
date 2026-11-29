@@ -68,12 +68,13 @@ def route(model_cfg, session, benchmark, instance=None):
 
 def direct_cost(model_id, usage):
     """$ for one call on a direct route, from that route's `prices` ($ per million tokens), or None if
-    model_id isn't a direct route. OpenRouter reports its own cost; the direct APIs don't."""
+    model_id isn't a direct route. OpenRouter reports its own cost; the direct APIs don't. Direct routes are
+    models.yaml `direct` blocks and judges.yaml judges with `prices`."""
     if usage is None:
         return None
-    for m in load_models().values():
-        d = m.get("direct") or {}
-        if d.get("inspect_id") == model_id:
+    judges = _load("judges") if (config_dir() / "judges.yaml").exists() else {}
+    for d in [m.get("direct") or {} for m in load_models().values()] + list(judges.values()):
+        if d.get("inspect_id") == model_id and d.get("prices"):
             p = d["prices"]
             return (p["input"] * (usage.input_tokens or 0) + p["output"] * (usage.output_tokens or 0)
                     + p["cache_read"] * (usage.input_tokens_cache_read or 0)

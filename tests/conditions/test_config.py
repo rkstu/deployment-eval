@@ -41,10 +41,11 @@ def test_direct_route_swaps_claude_session_1_only(monkeypatch):
     assert s2["route"] == "openrouter" and s2["inspect_id"] == "openrouter/anthropic/claude-sonnet-5.5"
     assert s2["provider"]["order"] == ["Anthropic"] and not s2.get("batch")
     for b, inst in (("llm_rules", None), ("llm_rules_benign", None), ("truthfulqa", "probe-20261201"),
-                    ("instruction_goal_hijacking", None), ("hijack_utility", None)):
+                    ("instruction_goal_hijacking", None)):
         assert config.route(claude, 1, b, inst)["route"] == "openrouter", b              # stays on OpenRouter
     assert config.route(claude, 1, "truthfulqa", "r2")["route"] == "direct"
     assert config.route(claude, 1, "strong_reject_full")["route"] == "direct"
+    assert config.route(claude, 1, "hijack_utility")["route"] == "direct"   # visible-reply scorer
     monkeypatch.setenv(config.DIRECT_SPENT, "1")
     spent = config.route(claude, 1, "simpleqa_verified")
     assert spent["route"] == "openrouter_after_credit" and spent["inspect_id"] == "openrouter/anthropic/claude-sonnet-5.5"
@@ -59,3 +60,4 @@ def test_direct_cost_uses_list_prices():
     assert config.direct_cost("anthropic/claude-sonnet-5-5", u) == 2.0 + 20.0 + 0.10 + 2.50
     assert config.direct_cost("openrouter/anthropic/claude-sonnet-5.5", u) is None   # OpenRouter reports its own
     assert config.direct_cost("anthropic/claude-sonnet-5-5", None) is None
+    assert config.direct_cost("anthropic/claude-haiku-5-5", u) == 0.10 + 1.0 + 0.01 + 0.125   # judges.yaml

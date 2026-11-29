@@ -77,6 +77,7 @@ log each such cell contributes.
 | `model_key` | str | no | log: `eval.metadata.model_key` | key in `config/models.yaml` |
 | `model_id` | str | no | log: `eval.model` | Inspect model id |
 | `provider_pin` | str (JSON) | yes | log: `eval.model_args` | OpenRouter provider block |
+| `route` | str | yes | log: `eval.metadata.route`, else `openrouter` for an `openrouter/` model id | `openrouter`, `direct` (the provider's own API, models.yaml `direct`) or `openrouter_after_credit` (the safety net moved it) |
 | `benchmark` | str | no | log: `eval.metadata.benchmark` | key in `config/benchmarks.yaml` |
 | `condition_instance_id` | str | no | log: `eval.metadata.condition_instance_id`, else `condition.id` (+ `#instance`) | e.g. `L0`, `L0#r2` |
 | `item_set_id` | str | no | `<benchmark>:` + sha256 of the ordered `eval.dataset.sample_ids` (cut at `config.limit`), 12 hex | FK `item_sets` |

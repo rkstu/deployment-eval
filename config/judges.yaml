@@ -14,8 +14,11 @@ luna:
   max_tokens: 8192
 
 haiku:
-  inspect_id: openrouter/anthropic/claude-haiku-5.5
-  provider: {order: [Anthropic], allow_fallbacks: false}
+  # On Anthropic's API with the promo credit, after the sessions. Route check, Nov 29: on the validation run's
+  # 5,177 session-1 replies it disagrees with OpenRouter Haiku on 0.74%, as much as OpenRouter Haiku with
+  # itself on a retest (0.68%); same 17 blocked, same reasoning share. Every Haiku call stays on one route.
+  inspect_id: anthropic/claude-haiku-5-5
+  prices: {input: 0.10, output: 0.50, cache_read: 0.01, cache_write: 0.125}   # $/M, Anthropic list prices
   model_key: null              # not under test
   family: [claude]             # Claude Sonnet 5.5 is
   reasoning_effort: low

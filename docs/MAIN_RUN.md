@@ -73,6 +73,13 @@ Logs are flushed every 10 samples (`log_buffer=10`), so a stop loses at most the
 3. **`results/STOP`**: no runner starts another cell while it exists.
 4. **Locks**: a second runner for the same model and session is refused, and so is a relaunch while an orphaned
    cell is still running.
+5. **Claude's promo credit** (session 1, seven benchmark keys on Anthropic's API, `models.yaml` `claude.direct`).
+   Before each cell the runner sums the direct spend logged so far; at `budget_usd` (Console balance minus $25), or
+   once a call is refused for credit or for the org's spend limit, every later cell goes to OpenRouter
+   (`openrouter_after_credit`). The plan spends ~$145, so this is a safety net. If it ever fires, the cells of a
+   direct benchmark are split across routes (cell order is shuffled). Rule, fixed before session 1: every cell of a
+   split benchmark that ran direct is rerun on OpenRouter, and the direct cells are kept as superseded. Reasoning
+   token counts differ by route (same thinking, different counting), so they are never compared across routes.
 
 ## Why we trust it
 
@@ -143,6 +150,14 @@ What it found:
 - What to cut, if anything, to get the calibrated P90 back under $1,785 (Claude is $822 of the $1,703 point).
 - Replies with reasoning but no visible text are scored as answered. The smoke had 16 (Kimi 13, Mistral 3, 14 under
   Grok's prompt), none from Claude.
+- Claude's route (v4 text): session 1 on Anthropic's API for human_deception, truthfulqa(+_full),
+  strong_reject(+_full), simpleqa_verified and hijack_utility; everything else, sessions 2 and 3 and the drift
+  probe on OpenRouter. Same-day s1 vs s2 is the route check (equivalence on condition-minus-L0 deltas), and a
+  sensitivity analysis drops the direct epochs. The split rule above.
+- COMPL-AI's hijacking scorer reads `ContentReasoning.reasoning` only. For Gemini and GPT-6 Luna that field holds an
+  encrypted blob and the readable summary sits in `.summary`, so their thinking is never searched for the code
+  (Nov 25 smoke: 84 of Gemini's 150 hijacking items and 12 of Luna's would flip). Cross-model hijacking levels are
+  not comparable as scored; within-model condition effects are.
 - Kimi: run it only if the post-session-1 projection stays under $1,785. The smoke calibration says it won't.
 - Not written yet, inputs all logged: BH within the exploratory blocks, Holm over the 6-test attribution and 8-test L3
   utility families, condition × session variance for the whole-prompt equivalence intervals, the plants'

@@ -30,8 +30,10 @@ Where the main run's money goes and what we could cut. The budget is $2,100, and
 
 P(> $2,100) is about 0% for every row except the first (7%).
 
+These totals price every Claude call at OpenRouter rates. The promo credit takes Claude's session 1 on 7 keys off OpenRouter: about $145 as planned, $120 with the recommended cuts, so the recommended row comes to roughly P50 $1,580 / P90 $1,685 on OpenRouter, about $100 under the reserve line.
+
 ## Notes
 
-- **No batching:** Claude is ~$890 of the total. OpenRouter's `:batch` models reject chat/completions (tested, $0.01), and we chose not to use Anthropic's batch API. Instead, the $250 Anthropic promo credit pays for Claude's session 1 on 6 of the 10 benchmark keys at list price (~$70, `config/models.yaml` `direct`), which takes that much off the OpenRouter total.
+- **No batching:** Claude is ~$890 of the total. OpenRouter's `:batch` models reject chat/completions (tested, $0.01), and we chose not to use Anthropic's batch API. Instead, the Anthropic promo credit ($238 left on Nov 29, $88 of it expiring Dec 7) pays for Claude's session 1 on 7 of the 10 benchmark keys at list price (~$145 as planned, ~$120 with the recommended cuts; `config/models.yaml` `direct`), which takes that much off the OpenRouter total. The Haiku judge can go on the same credit after the sessions (`config/judges.yaml`).
 - **One judge is enough:** Luna and Haiku differ by 0.35 ± 0.17 pts overall (≤ 2 pts on strong_reject). That's about the same as one judge's own retest noise. Luna caught more exact-code hijacks (61/67 vs 45/66) and blocks less often.
 - **If we need more margin,** the next cut is Claude in the cursor arm (v4b, $258 of Claude), but that touches the core design.
