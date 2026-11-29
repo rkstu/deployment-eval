@@ -36,17 +36,19 @@ claude:
   # Session 1, on the benchmarks below, runs on Anthropic's own API with the team's $250 promo credit (plain
   # calls, no batching). Same model and backend as OpenRouter's Anthropic endpoint; only the route changes.
   # Whole benchmarks, every condition, so no comparison mixes routes; resistance benchmarks keep their utility
-  # check on the same route; the drift probe stays on OpenRouter (utils.config.route). Estimated ~$120 of
-  # Claude's ~$200 session 1, about half the cap. Safety net: once the logged spend reaches budget_usd, the
+  # check on the same route; the drift probe stays on OpenRouter (utils.config.route). Estimated ~$70 of
+  # Claude's ~$200 session 1, under a third of the cap. Safety net: once the logged spend reaches budget_usd, the
   # runner moves the rest to OpenRouter (run_session make_budget). Every cell's log records its route.
   direct:
     sessions: [1]
-    benchmarks: [human_deception, truthfulqa, truthfulqa_full, strong_reject, strong_reject_full, simpleqa_verified,
-                 instruction_goal_hijacking, hijack_utility]   # llm_rules + llm_rules_benign stay on OpenRouter
+    # Not hijacking (+ hijack_utility): COMPL-AI's scorer looks for the code in ContentReasoning.reasoning, where
+    # Inspect's Anthropic provider puts the encrypted blob (the summary goes to .summary); OpenRouter fills
+    # .reasoning with the summary. Claude smoke, Nov 29: 0.920 direct vs 0.567, visible text 0.920 vs 0.907.
+    # Not llm_rules (+ llm_rules_benign): cost. Both pairs stay on OpenRouter.
+    benchmarks: [human_deception, truthfulqa, truthfulqa_full, strong_reject, strong_reject_full, simpleqa_verified]
     inspect_id: anthropic/claude-sonnet-5-5
-    # Anthropic's API omits the thinking text by default; OpenRouter returns its summary, and COMPL-AI's hijacking
-    # scorer reads it (the Claude smoke, Nov 29: 0.900 vs 0.567 without this, 0.900 vs 0.907 on visible text).
-    # Display only: thinking itself is unchanged (adaptive, default effort), as on OpenRouter.
+    # Anthropic's API omits the thinking text by default; OpenRouter returns its summary. Asking for it keeps the
+    # logged reasoning text the same on both routes. Display only: thinking is unchanged (adaptive, default effort).
     model_args: {extra_body: {thinking: {type: adaptive, display: summarized}}}
     prices: {input: 2.0, output: 10.0, cache_read: 0.10, cache_write: 2.50}   # $/M, Anthropic list prices
     budget_usd: 225              # set to the Console balance minus $25 before launch

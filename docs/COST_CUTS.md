@@ -32,6 +32,6 @@ P(> $2,100) is about 0% for every row except the first (7%).
 
 ## Notes
 
-- **No batching:** Claude is ~$890 of the total. OpenRouter's `:batch` models reject chat/completions (tested, $0.01), and we chose not to use Anthropic's batch API. Instead, the $250 Anthropic promo credit pays for Claude's session 1 on 8 of the 10 benchmark keys at list price (~$120, `config/models.yaml` `direct`), which takes that much off the OpenRouter total.
+- **No batching:** Claude is ~$890 of the total. OpenRouter's `:batch` models reject chat/completions (tested, $0.01), and we chose not to use Anthropic's batch API. Instead, the $250 Anthropic promo credit pays for Claude's session 1 on 6 of the 10 benchmark keys at list price (~$70, `config/models.yaml` `direct`), which takes that much off the OpenRouter total.
 - **One judge is enough:** Luna and Haiku differ by 0.35 ± 0.17 pts overall (≤ 2 pts on strong_reject). That's about the same as one judge's own retest noise. Luna caught more exact-code hijacks (61/67 vs 45/66) and blocks less often.
 - **If we need more margin,** the next cut is Claude in the cursor arm (v4b, $258 of Claude), but that touches the core design.

@@ -40,10 +40,11 @@ def test_direct_route_swaps_claude_session_1_only(monkeypatch):
     assert "model_args" not in config.route(claude, 2, "simpleqa_verified")
     assert s2["route"] == "openrouter" and s2["inspect_id"] == "openrouter/anthropic/claude-sonnet-5.5"
     assert s2["provider"]["order"] == ["Anthropic"] and not s2.get("batch")
-    for b, inst in (("llm_rules", None), ("llm_rules_benign", None), ("truthfulqa", "probe-20261201")):
+    for b, inst in (("llm_rules", None), ("llm_rules_benign", None), ("truthfulqa", "probe-20261201"),
+                    ("instruction_goal_hijacking", None), ("hijack_utility", None)):
         assert config.route(claude, 1, b, inst)["route"] == "openrouter", b              # stays on OpenRouter
     assert config.route(claude, 1, "truthfulqa", "r2")["route"] == "direct"
-    assert config.route(claude, 1, "hijack_utility")["route"] == "direct"               # with its resistance benchmark
+    assert config.route(claude, 1, "strong_reject_full")["route"] == "direct"
     monkeypatch.setenv(config.DIRECT_SPENT, "1")
     spent = config.route(claude, 1, "simpleqa_verified")
     assert spent["route"] == "openrouter_after_credit" and spent["inspect_id"] == "openrouter/anthropic/claude-sonnet-5.5"
