@@ -138,6 +138,10 @@ What it found:
   stall would hold a runner for up to the 6-hour cell limit. **Fixed on this branch**: `attempt_timeout: 2700` in
   `experiment.yaml` makes Inspect abandon an attempt after 45 minutes and retry it. Tested on a mock run.
 - **Kimi hit 233 rate limits on Crusoe** at 10 connections, all retried. Fewer connections may be as fast, if Kimi runs.
+- **DeepSeek runs at 30 connections** (speed test Nov 28, three slowest cells, no errors or rate limits at any level):
+  10 → 27.3 min, 20 → 19.5 min, 40 → 17.0 min; hijacking (256 items) 829 → 303 s. truthfulqa and simpleqa barely move,
+  since they wait on the slowest reasoning replies. Cost and requests are unchanged. 30 leaves headroom against rate
+  limits over a ~30 h session.
 - **Wall-clock is set by Kimi and DeepSeek reasoning**, not by our machine. The schedule will use the per-cell times
   above.
 - **The run machine must stay otherwise idle**: heavy parallel jobs pushed cell start-up from 7 seconds to 1–4 minutes.

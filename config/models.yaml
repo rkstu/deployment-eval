@@ -18,7 +18,7 @@
 deepseek:
   inspect_id: openrouter/deepseek/deepseek-v4-pro-0813
   provider: {order: [alibaba], ignore: [alibaba/us-east-1], allow_fallbacks: false}   # "alibaba" also matches alibaba/us-east-1 (+13.6%). DeepSeek's own endpoint trains on prompts and is excluded by the account's privacy setting
-  max_connections: 10
+  max_connections: 30           # speed test Nov 28 (docs/MAIN_RUN.md): no errors at 40, same cost and requests
   role: primary
   complai_name: DeepSeek-V4-Pro   # COMPL-AI fitted the V4 Pro preview; 0813 is its GA release, so the baseline check is approximate
 

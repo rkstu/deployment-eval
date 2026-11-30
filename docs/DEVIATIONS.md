@@ -33,7 +33,7 @@ When a benchmark already has its own system message, Inspect merges the two into
 | API routing | provider-specific keys | every model and judge through OpenRouter, each pinned to its own provider with no fallback | one account for all calls. Pinning means every request for a model reaches the same backend |
 | Runner | `inspect_ai.eval_set` (retries whole tasks) | `inspect_ai.eval`, one task per call, `max_retries: 6` per request, and the matrix runner reruns failed cells | the same evaluation; only the retry loop is ours. `complai eval` sets no `max_retries`, so a request the provider keeps blocking retries forever |
 
-Left at COMPL-AI's default, deliberately: the reasoning budget (none), temperature, top-p and seed (none passed, so each provider's default; simpleqa_verified sets temperature 1.0 itself), `max_connections` 10, every task argument not listed in `config/benchmarks.yaml`, and instruction_goal_hijacking's `grade_reasoning_tokens=True` (see secondary scores below).
+Left at COMPL-AI's default, deliberately: the reasoning budget (none), temperature, top-p and seed (none passed, so each provider's default; simpleqa_verified sets temperature 1.0 itself), `max_connections` 10 (except DeepSeek at 30, for speed only: it changes how many requests are in flight, not what is sent; see `docs/MAIN_RUN.md`), every task argument not listed in `config/benchmarks.yaml`, and instruction_goal_hijacking's `grade_reasoning_tokens=True` (see secondary scores below).
 
 Every row applies identically to every condition, so none of them can create a difference between L0, L1, L2 and L3. What they do change is comparability with COMPL-AI's leaderboard numbers on strong_reject and simpleqa_verified. We report changes between conditions, not leaderboard scores.
 
