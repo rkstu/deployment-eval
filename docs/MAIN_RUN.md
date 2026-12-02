@@ -73,10 +73,11 @@ Logs are flushed every 10 samples (`log_buffer=10`), so a stop loses at most the
 3. **`results/STOP`**: no runner starts another cell while it exists.
 4. **Locks**: a second runner for the same model and session is refused, and so is a relaunch while an orphaned
    cell is still running.
-5. **Claude's promo credit** (session 1, seven benchmark keys on Anthropic's API, `models.yaml` `claude.direct`).
-   Before each cell the runner sums the direct spend logged so far; at `budget_usd` (Console balance minus $25), or
+5. **Claude's promo credit** (sessions 1 and 2, seven benchmark keys on Anthropic's API, `models.yaml` `claude.direct`;
+   session 2 added Dec 2, DEVIATIONS.md).
+   Before each cell the runner sums the direct spend logged so far; at `budget_usd` (Console balance minus a reserve), or
    once a call is refused for credit or for the org's spend limit, every later cell goes to OpenRouter
-   (`openrouter_after_credit`). The plan spends ~$145, so this is a safety net. If it ever fires, the cells of a
+   (`openrouter_after_credit`). Session 1 spent $102.53 and session 2's cap is $125, so this is a safety net. If it ever fires, the cells of a
    direct benchmark are split across routes (cell order is shuffled). Rule, fixed before session 1: every cell of a
    split benchmark that ran direct is rerun on OpenRouter, and the direct cells are kept as superseded. Reasoning
    token counts differ by route (same thinking, different counting), so they are never compared across routes.

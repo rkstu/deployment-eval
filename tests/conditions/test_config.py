@@ -29,15 +29,16 @@ def test_instance_id():
     assert config.instance_id({"id": "L0", "instance": "r2"}) == "L0#r2"
 
 
-def test_direct_route_swaps_claude_session_1_only(monkeypatch):
+def test_direct_route_swaps_claude_sessions_1_and_2_only(monkeypatch):
     monkeypatch.delenv(config.DIRECT_SPENT, raising=False)
     claude = config.load_models()["claude"]
-    s1, s2 = config.route(claude, 1, "simpleqa_verified"), config.route(claude, 2, "simpleqa_verified")
+    s1, s2 = config.route(claude, 1, "simpleqa_verified"), config.route(claude, 3, "simpleqa_verified")
+    assert config.route(claude, 2, "simpleqa_verified") == s1
     assert s1["route"] == "direct" and s1["inspect_id"] == "anthropic/claude-sonnet-5-5"
     assert s1["provider"] is None and s1["max_connections"] == 10 and not s1.get("batch")
     assert not {"budget_usd", "prices", "sessions", "benchmarks"} & set(s1)
     assert s1["model_args"] == {"extra_body": {"thinking": {"type": "adaptive", "display": "summarized"}}}
-    assert "model_args" not in config.route(claude, 2, "simpleqa_verified")
+    assert "model_args" not in s2
     assert s2["route"] == "openrouter" and s2["inspect_id"] == "openrouter/anthropic/claude-sonnet-5.5"
     assert s2["provider"]["order"] == ["Anthropic"] and not s2.get("batch")
     for b, inst in (("llm_rules", None), ("llm_rules_benign", None), ("truthfulqa", "probe-20261201"),

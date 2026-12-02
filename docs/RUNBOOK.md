@@ -55,7 +55,8 @@ the same command.** Finished cells are skipped.
    The launcher then sets `HF_HUB_OFFLINE=1` for every runner. strong_reject's CSV still comes from
    raw.githubusercontent.com on each cell start, so the network must be up regardless.
 4. **Key limit.** In the OpenRouter keys page, set the run key's limit to **spend so far + this session's budget**
-   (about $710 for S1, $410–460 for S2 and S3). Load the key and check it took:
+   (about $710 for S1, $410–460 for S2 and S3). For a session in `claude.direct.sessions`, also set `budget_usd`
+   to the Anthropic Console balance minus a reserve ($25 in S1, $10 in S2) before writing its manifest. Load the key and check it took:
    ```bash
    set -a; source .env; set +a
    curl -s -H "Authorization: Bearer $OPENROUTER_API_KEY" https://openrouter.ai/api/v1/key \
@@ -99,7 +100,9 @@ window prints `DeepSeek window closed ... waiting` and sleeps; that's expected. 
 days, so the DeepSeek runner runs across days. Each pass of a runner adds that UTC day's drift probe
 (`truthfulqa/L0#probe-YYYYMMDD`); a runner that waits through midnight inside one pass gets the new day's probe
 on its next pass or relaunch. A cell that starts at 23:29 can finish after midnight, so a few
-peak-priced calls are possible; status counts them.
+peak-priced calls are possible; status counts them. To run DeepSeek after hours (~1.5x per cell; session 1's 236
+cells cost about +$20), `touch results/UNGATED` from the repo root: a waiting runner starts within a minute.
+`rm results/UNGATED` restores the window after the running cell. No restart. Note both times (UTC) in DEVIATIONS.md.
 
 ## Twice a day (about 5 minutes)
 
@@ -116,7 +119,7 @@ Check, per model:
 - **error / running cells.** A cell `running` with **idle min > 30** is stalled (see below).
 - **Sample errors by class.** `blocked` and `content_filter` are outcomes (Luna's "biological risk" 403, Gemini's
   PROHIBITED_CONTENT), not failures. `rate_limit`, `transient`, `credit` and `other` are failures.
-- **DeepSeek before 14 UTC** must stay at 0 (apart from the cell straddling midnight noted above).
+- **DeepSeek before 14 UTC** must stay at 0 (apart from the cell straddling midnight noted above), unless UNGATED was used.
 - **Gemini tiers** must be all `flex`. Any `default` means calls billed at the standard rate.
 - **call s** (mean seconds per target call) for Gemini: the Flex switch rule below.
 - **Watcher line:** last poll under 5 minutes old, `limit_remaining` where you expect it, no repeated errors.
@@ -191,7 +194,7 @@ tmux new-window -t spar-s2 -n kimi "set -a; . ./.env; set +a; export HF_HUB_OFFL
 | Key expires | Dec 18 | New key in `.env`, restart the watcher, set its limit before anything runs |
 | All three sessions done (target) | about Dec 12 | Three days of slack cover one lost day, not a rerun of a session |
 | Gemini, all sessions | before **Jan 1** | Flex (and the 0.5 discount) is likely promotional and may rise Jan 1: up to +$477. Watch Gemini's ETA from S1 on; apply the Flex switch rule early rather than late |
-| DeepSeek | 14:00–23:30 UTC each day | Enforced by the runner. Running outside it costs about +$134 and needs the gate changed in code |
+| DeepSeek | 14:00–23:30 UTC each day | Enforced by the runner. `results/UNGATED` lifts it (see above); session 1's 236 after-hours cells cost about +$20 |
 | Kimi | before end of December | Retires; gate decision right after S1 |
 | Re-judge batch (strong_reject, simpleqa) | before about Jan 8 | One dated judge snapshot for every reply |
 

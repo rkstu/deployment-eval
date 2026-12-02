@@ -47,6 +47,24 @@ def test_gate_ignores_other_models_and_stops_on_stop_file(tmp_path):
     assert gate("deepseek", "truthfulqa", {}) is False
 
 
+def test_ungated_file_lifts_the_window_until_deleted_and_stop_still_wins(tmp_path):
+    clock = Clock(at(3, 0))
+
+    def sleep(s):                                                    # created while the runner waits
+        clock.sleep(s)
+        if clock.slept == 30:
+            (tmp_path / "UNGATED").write_text("")
+    gate = rs.make_gate(tmp_path / "STOP", now=clock.now, sleep=sleep, step=30)
+    assert gate("deepseek", "truthfulqa", {}) is True and clock.slept == 30
+    (tmp_path / "UNGATED").unlink()
+    clock.t = at(13, 59)
+    assert gate("deepseek", "truthfulqa", {}) is True and clock.t == at(14, 0)
+    clock.t = at(3, 0)
+    (tmp_path / "UNGATED").write_text("")
+    (tmp_path / "STOP").write_text("x")
+    assert gate("deepseek", "truthfulqa", {}) is False
+
+
 @pytest.fixture
 def stubs(monkeypatch):
     """Stub utils.matrix (conditions agent) and run_matrix (engine agent)."""
@@ -188,3 +206,14 @@ def test_budget_moves_a_direct_route_to_openrouter_and_leaves_others_alone(tmp_p
     rs.make_budget(tmp_path, 1, {"claude": {"direct": {"sessions": [1], "budget_usd": 999}}}, cost=cost, env=env2)(
         "claude", "b", {})
     assert env2[DIRECT_SPENT] == "1"                                                          # a credit refusal swaps too
+
+
+def test_budget_is_per_session(tmp_path):
+    from utils.config import DIRECT_SPENT
+    p = tmp_path / "claude" / "b" / "L0" / "session-1" / "x.eval"
+    p.parent.mkdir(parents=True)
+    p.write_text("")
+    env = {}
+    cfg = {"claude": {"direct": {"sessions": [1, 2], "budget_usd": 10}}}
+    rs.make_budget(tmp_path, 2, cfg, cost=lambda _: (50.0, False), env=env)("claude", "b", {})
+    assert DIRECT_SPENT not in env                                   # session 1's $50 doesn't count in session 2

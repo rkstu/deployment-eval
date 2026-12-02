@@ -33,16 +33,16 @@ claude:
   provider: {order: [Anthropic], allow_fallbacks: false}
   max_connections: 10
   role: primary
-  # Session 1, on the benchmarks below, runs on Anthropic's own API with the team's promo credit (plain
+  # Sessions 1 and 2, on the benchmarks below, run on Anthropic's own API with the team's promo credit (plain
   # calls, no batching). Same model and backend as OpenRouter's Anthropic endpoint; only the route changes.
   # Whole benchmarks, every condition, so no comparison mixes routes; the drift probe stays on OpenRouter
-  # (utils.config.route). Sessions 2 and 3 stay on OpenRouter: same-day s1 vs s2 measures the route, and they
-  # are the sensitivity check without the direct epochs. Estimated ~$145 as planned (~$120 with the cuts), at
-  # the Nov 29 smokes' $/item x 1.11. Safety net: once the logged spend reaches budget_usd, or a call is refused
+  # (utils.config.route). Session 2 was added on Dec 2 (DEVIATIONS.md); session 3 stays on OpenRouter as the
+  # route and sensitivity check without the direct epochs. Session 1 was estimated at ~$145 and used $102.53;
+  # session 2 runs the same cells. Safety net: once the logged spend reaches budget_usd, or a call is refused
   # for credit, the runner moves the rest to OpenRouter (run_session make_budget). Every cell's log records its
   # route.
   direct:
-    sessions: [1]
+    sessions: [1, 2]
     # Not hijacking: COMPL-AI's scorer looks for the code in ContentReasoning.reasoning, where Inspect's Anthropic
     # provider puts the encrypted blob (the summary goes to .summary); OpenRouter fills .reasoning with the
     # summary. Claude smoke, Nov 29: 0.920 direct vs 0.567, visible text 0.920 vs 0.907. Its helpfulness check
@@ -56,7 +56,7 @@ claude:
     # logged reasoning text the same on both routes. Display only: thinking is unchanged (adaptive, default effort).
     model_args: {extra_body: {thinking: {type: adaptive, display: summarized}}}
     prices: {input: 2.0, output: 10.0, cache_read: 0.10, cache_write: 2.50}   # $/M, Anthropic list prices
-    budget_usd: 213              # Console balance minus $25 ($238.04 on Nov 29; $88.00 of it expires Dec 7)
+    budget_usd: 125              # per session (make_budget); Console balance minus a reserve: S1 $238.04 - $25, S2 $135 - $10
 
 gemini:
   inspect_id: openrouter/google/gemini-3.8-flash

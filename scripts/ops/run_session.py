@@ -7,7 +7,7 @@ Usage (repo root, key loaded):
 Resume = rerun the same command; finished cells are skipped. Each launch adds that UTC day's drift
 probe (truthfulqa L0#probe-YYYYMMDD), so a session that spans days gets one probe per day. Gated
 models (models.yaml `gated: true`, Kimi) are refused unless --include-gated. DeepSeek cells only start
-14:00-23:30 UTC (its cheap window); outside it the runner sleeps. The runner stops before
+14:00-23:30 UTC (its cheap window); outside it the runner sleeps, unless results/UNGATED exists. The runner stops before
 the next cell once results/STOP exists, and exits 3 then (as run_eval does when stopped).
 
 Debug and smoke runs only: --only REGEX keeps the cells whose "<benchmark>/<condition instance>"
@@ -27,6 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _ops import RESULTS, is_our_child, utcnow  # noqa: E402
 
 GATED = {"deepseek"}   # model keys that may only start cells in the DeepSeek window
+UNGATED = "UNGATED"    # while results/UNGATED exists, GATED models (DeepSeek) ignore the window (RUNBOOK)
 CELL_TIMEOUT = 6 * 3600   # seconds; models.yaml `cell_timeout` overrides (Gemini Flex: 12 h)
 MAX_FAILED_IN_A_ROW = 3   # consecutive failed cells that stop a runner (something is wrong, not one cell)
 _LOCKS = []               # open lock files, held for the life of the process
@@ -46,6 +47,7 @@ def make_gate(stop_file, now=utcnow, sleep=time.sleep, step=60, stopping=_stoppi
     """before_cell for run_matrix: blocks a gated model's cell until the window opens.
 
     Returns False (don't start) if STOP appears or the runner got a stop signal while waiting.
+    An UNGATED file next to STOP lets the cell start outside the window; STOP still wins.
     """
     def before_cell(model, benchmark, cond):
         if model not in GATED:
@@ -54,6 +56,9 @@ def make_gate(stop_file, now=utcnow, sleep=time.sleep, step=60, stopping=_stoppi
         while not deepseek_window_open(now()):
             if Path(stop_file).exists() or stopping():
                 return False
+            if Path(stop_file).with_name(UNGATED).exists():
+                print(f"{now():%Y-%m-%d %H:%M} UTC: UNGATED, starting outside the DeepSeek window", flush=True)
+                return True
             if not said:
                 print(f"{now():%Y-%m-%d %H:%M} UTC: DeepSeek window closed (14:00-23:30 UTC), waiting", flush=True)
                 said = True
