@@ -176,3 +176,19 @@ These were part of the run plan at the lock (`main_run_conditions` in `src/utils
 
 - **Tier 1:** L3 for every on-target cell, whether or not a span test is significant; Gemini 3's prompt minus its format line and plus the D1 defense; a planted behaviour sentence on the neutral prompt; the daily drift probe.
 - **Tier 2:** the planted format sentences; WhatsApp's prompt, whole (F) and with its protective lines cut (F-+); the full-item strong_reject and truthfulqa arms.
+
+## Known issues (left as they are, so the code stays as it ran)
+
+None affected the main run; they matter only to someone reusing the pipeline.
+
+- `src/utils/outcomes.py`: any HTTP 403 counts as `blocked`. On Anthropic's direct route a 403 `permission_error`
+  (a key or org problem, not moderation) would therefore finish a cell instead of leaving a hole.
+- `src/run_eval.py`: the multi-epoch strong_reject fix (`mean_of_parsed_epochs`) is keyed on `strong_reject` and
+  doesn't reach `strong_reject_full`. Main-run cells run one epoch each.
+- `src/utils/export.py`, `scripts/export_release.py`: `--public` scrubs only the error columns (not reply text or
+  judge explanations), and an unrecognised flag is ignored rather than refused.
+- `src/utils/llm_judge.py`: the judge `scorer_id` hashes the whole judge config, so changing an operational key such
+  as `max_connections` starts a new scorer and re-judges every cell.
+- `scripts/ops/tmux_launch.sh`: `remain-on-exit` is set only on the watcher window (RUNBOOK).
+- `scripts/ops/watcher.py --reconcile` reads every recent log in full and doesn't scale to a main run (RUNBOOK).
+- `src/utils/variants.py`: a misspelt `remove=` string silently returns the uncut prompt under a `minus_` name.
