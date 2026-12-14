@@ -9,6 +9,7 @@ provenance.py  repo state, the session's run_manifest.json, item hashes
 outcomes.py    error class, reply status and score status of each sample
 results.py     read .eval logs into per-reply rows and per-item scores (COMPL-AI's own conversion)
 rescore.py     secondary behavioural scores, written as versioned sidecars
+llm_judge.py   the optional LLM-judge scoring layer on saved replies (config/judges.yaml)
 export.py      the release's relational tables (docs/DATA_DICTIONARY.md)
 analysis.py    paired permutation tests, Holm over registered family sizes, labels
 plotting.py    standard charts

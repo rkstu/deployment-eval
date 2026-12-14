@@ -147,7 +147,7 @@ def run(argv=None):
     if args.expected_sha and args.expected_sha != condition_sha:
         return refuse(f"condition {condition['id']} text has sha256 {condition_sha}, expected {args.expected_sha}")
     cid = instance_id({**condition, "instance": args.instance})
-    model_cfg = route(models[args.model], args.session, args.benchmark, args.instance)   # Claude session 1: Anthropic's API until the credit is used
+    model_cfg = route(models[args.model], args.session, args.benchmark, args.instance)   # Claude sessions 1-2: Anthropic's API until the direct cap (budget_usd) is reached
     gen = experiment["generation"]
     epochs = args.epochs or experiment["epochs"]
 

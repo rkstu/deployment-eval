@@ -1,5 +1,7 @@
-# Models under test. All calls go through OpenRouter, pinned to one provider with no
-# fallback, so every request for a model reaches the same backend. Each model runs at its
+# Models under test. Each model's requests go through OpenRouter, pinned to one provider with
+# no fallback, so every request for a model reaches the same backend (Claude's direct route,
+# below, is the exception). Only the models under test are pinned: COMPL-AI builds its judges
+# and grader with no provider block, so they use OpenRouter's default routing. Each model runs at its
 # provider's default reasoning behaviour, as `complai eval` does: no reasoning budget is
 # sent. Checked October 21, 2026: DeepSeek, GPT and Gemini reason by default; Claude
 # reasons on some tasks; Mistral does not. Kimi K2.6 was added later and its default has
@@ -10,9 +12,10 @@
 # Provider slugs are OpenRouter endpoint tags (GET /api/v1/models/<id>/endpoints, read
 # Nov 24, 2026). A base slug such as "alibaba" matches every endpoint of that provider
 # except tier endpoints (flex, priority, fast), which need their tag. Optional keys:
-# max_connections (default experiment.yaml's 10), timeout (request seconds), cell_timeout (seconds per
-# cell attempt, run_session.py), epochs
-# (1 = session 1 only), gated (true = in the matrix but run only when the lead opens it).
+# max_connections (default experiment.yaml's 10), timeout (Inspect's GenerateConfig.timeout:
+# total seconds for one request, retries included), cell_timeout (seconds per cell attempt,
+# run_session.py), epochs (1 = session 1 only), gated (true = in the matrix but run only when
+# the lead opens it).
 
 # Primary: pre-registered predictions, Holm-corrected tests, 3 epochs.
 deepseek:
@@ -54,12 +57,12 @@ claude:
     # logged reasoning text the same on both routes. Display only: thinking is unchanged (adaptive, default effort).
     model_args: {extra_body: {thinking: {type: adaptive, display: summarized}}}
     prices: {input: 2.0, output: 10.0, cache_read: 0.10, cache_write: 2.50}   # $/M, Anthropic list prices
-    budget_usd: 125              # per session: cap on direct spend before the runner falls back (make_budget)
+    budget_usd: 125              # per session: cap on direct spend before the runner falls back (make_budget). Session 1 ran with 213 (commit 15e3745), session 2 with 125
 
 gemini:
   inspect_id: openrouter/google/gemini-3.8-flash
   provider: {order: [google-ai-studio/flex], allow_fallbacks: false}   # Flex tier at half price; a base slug never opts into it
-  timeout: 900                 # Flex has a 1-15 minute latency target
+  timeout: 900                 # total seconds per request, retries included: Flex has a 1-15 minute latency target
   cell_timeout: 43200          # seconds per cell attempt (run_session.py; default 6 h): 256 items at Flex latency
   max_connections: 10
   role: primary   # exploratory until November 12; its predictions go in pre-registration v4

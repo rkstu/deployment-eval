@@ -1,7 +1,10 @@
 """End-to-end run of the main-run pipeline on mock models, $0. Run it before every paid smoke run.
 
 Usage (repo root, clean tree: the runners refuse a dirty one, as in the real run):
-    compl-ai/.venv/bin/python scripts/ops/e2e_mock.py [--work DIR] [--keep]
+    compl-ai/.venv/bin/python scripts/ops/e2e_mock.py [--work DIR] [--skip-failures]
+
+--work DIR keeps everything in DIR (default: a new temp dir). --skip-failures runs only the
+sessions, export and analysis, without the failure and resume steps.
 
 Everything real except the models: scripts/ops/run_session.py drives run_matrix, which launches
 src/run_eval.py per cell for sessions 1-3 with manifests, HF_HUB_OFFLINE=1 and a clean tree.

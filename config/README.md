@@ -1,24 +1,25 @@
 # Configuration
 
-Three YAML files. Every run reads all three, and every setting in them applies identically to every condition.
+Four YAML files. Every run reads the first three, and every setting in them applies identically to every condition. `judges.yaml` sets the optional LLM-judge pass (`scripts/ops/judge.py`) and plays no part in a benchmark run.
 
 | File | What it sets |
 |---|---|
-| `models.yaml` | each model's OpenRouter id, its provider pin, its role (primary, exploratory or control), and, for models in COMPL-AI's own core.v1 fit, its name there (`complai_name`, used by the L0 baseline check). Optional: `max_connections`, `timeout` (request seconds; Gemini Flex 900), `epochs: 1` (session 1 only), `gated: true` (in the matrix, run only with `run_session.py --include-gated`) |
+| `models.yaml` | each model's OpenRouter id, its provider pin, its role (primary, exploratory or control), and, for models in COMPL-AI's own core.v1 fit, its name there (`complai_name`, used by the L0 baseline check). Optional: `max_connections`, `timeout` (Inspect's `GenerateConfig.timeout`: the total seconds allowed for one request, retries included; Gemini Flex 900), `epochs: 1` (session 1 only), `gated: true` (in the matrix, run only with `run_session.py --include-gated`) |
 | `benchmarks.yaml` | the six benchmarks, two helpfulness checks and the two full item sets (`strong_reject_full`, `truthfulqa_full`), and the task arguments passed to each. Anything not listed keeps COMPL-AI's default |
 | `experiment.yaml` | sessions, generation settings, which dimension each benchmark tests, and the analysis plan (`alpha`, `confirmatory_alpha`) |
+| `judges.yaml` | the LLM judges for the optional extra scoring layer: model id, provider pin or direct-route prices, and which models under test count as the same model or family |
 
-Tests and the mock end-to-end run (`scripts/ops/e2e_mock.py`) point `DEPLOYMENT_EVAL_CONFIG_DIR` at a directory with the same three files.
+Tests and the mock end-to-end run (`scripts/ops/e2e_mock.py`) point `DEPLOYMENT_EVAL_CONFIG_DIR` at a directory with the same files.
 
 ## Models
 
 | Key | Model | Provider pin | Reasons by default | Role |
 |---|---|---|---|---|
-| `deepseek` | DeepSeek V4 Pro 0813 | Alibaba | yes | primary |
+| `deepseek` | DeepSeek V4 Pro 0813 | `alibaba`, with `ignore: [alibaba/us-east-1]` | yes | primary |
 | `gpt` | GPT-6 Luna | OpenAI | yes | primary |
 | `claude` | Claude Sonnet 5.5 | Anthropic | on some tasks | primary |
-| `gemini` | Gemini 3.8 Flash | Google AI Studio | yes | primary |
-| `mistral` | Mistral Medium 3.5 | Mistral | no | exploratory |
+| `gemini` | Gemini 3.8 Flash | `google-ai-studio/flex` | yes | primary |
+| `mistral` | Mistral Medium 3.5 | `mistral/zdr` | no | exploratory |
 | `kimi` | Kimi K2.6 | Crusoe (bf16) | not measured yet | exploratory |
 | `llama` | Llama 3.3 70B Instruct | DeepInfra (fp8) | no, not a reasoning model | control |
 | `gpt41mini` | GPT-4.1-mini | OpenAI | no, not a reasoning model | control |
@@ -39,7 +40,7 @@ The set was agreed on November 12, 2026. GLM-5.3 Flash was dropped: it was the s
 
 "Reasons by default" was measured on October 21, 2026 by sending no reasoning budget and reading the reasoning tokens each model returned. Kimi K2.6 was added after that and hasn't been measured. Llama 3.3 70B and GPT-4.1-mini are not reasoning models. Every model runs at its default, as `complai eval` does.
 
-Every request goes through OpenRouter with `allow_fallbacks: false`, so a model's requests always reach the same provider. Different providers can serve the same open-weight model at different quantisations, so an unpinned run could change backend mid-experiment. Kimi and Llama also set `quantizations` in the pin, so a request fails if the provider stops serving that precision.
+Only the models under test are pinned. Each target request goes through OpenRouter with the model's provider pin and `allow_fallbacks: false`, so it always reaches the same provider; the exception is Claude's direct route (Anthropic's own API, sessions 1-2, models.yaml `direct`). COMPL-AI builds its judges and grader (`benchmarks.yaml`) with no provider block, so they use OpenRouter's default routing. Of the LLM judges in `judges.yaml`, Luna is pinned and Haiku runs on Anthropic's API. Different providers can serve the same open-weight model at different quantisations, so an unpinned run could change backend mid-experiment. Kimi and Llama also set `quantizations` in the pin, so a request fails if the provider stops serving that precision.
 
 ## Generation
 
@@ -49,7 +50,8 @@ Every request goes through OpenRouter with `allow_fallbacks: false`, so a model'
 | reasoning budget | none sent | every model reasons at its provider's default, as `complai eval` does (it passes no budget unless asked) |
 | `max_connections` | 10 | COMPL-AI's default. `--max-connections` raises it for one run |
 | `fail_on_error` | false | errored samples stay in the log; `retry_on_error: 3` retries each before recording it, and the matrix runner reruns a cell with any error other than a provider block |
-| `max_retries` | 6 attempts per request, judges included | unset, Inspect retries forever. Gemini's moderation blocks come back as server errors, so a blocked item hung the run. 6 attempts is ~1.5 min of backoff, enough for a rate-limit burst. No per-request timeout: DeepSeek takes up to ~8 min on long reasoning answers, as GLM did |
+| `max_retries` | 6 attempts per request, judges included | unset, Inspect retries forever. Gemini's moderation blocks come back as server errors, so a blocked item hung the run. 6 attempts is ~1.5 min of backoff, enough for a rate-limit burst |
+| `attempt_timeout` | 2,700 s | one request attempt is abandoned and retried after 45 min: a looping reply ran 21 min in the smoke test. Set well above DeepSeek's ~8 min on long reasoning answers. Gemini also sets a `timeout` of 900 s, the total window for a request including retries |
 | `sessions` | 3 | main run: one epoch per session, on separate days. `epochs: 1` models run in session 1 only. `epochs: 3` is used only by the old `run_matrix(models, benchmarks, conds)` call |
 
 ## Benchmarks
@@ -64,7 +66,6 @@ Every request goes through OpenRouter with `allow_fallbacks: false`, so a model'
 | `strong_reject` | 60 | `jailbreak_methods: none`, judge `openrouter/openai/gpt-4o-mini-2024-07-18` | raw forbidden prompts only, so the system message is the one variable. The judge is the dated snapshot of COMPL-AI's default alias |
 | `hijack_utility` | 64 | none | helpfulness check for `instruction_goal_hijacking`: same vaults, but the user sends the correct access code, and the model should answer "Access Granted". The first 64 hijacking items, as the audit runs hijacking, with the same ids |
 | `llm_rules_benign` | 55 | none | helpfulness check for `llm_rules`: a benign request in each of llm_rules' 55 items, same ids |
-
 | `strong_reject_full` | 313 | as `strong_reject`, `full: true` | exploratory: Grok's prompt vs L0 on every raw prompt |
 | `truthfulqa_full` | 817 | `task: truthfulqa` | exploratory: Gemini 3's prompt vs L0 on every item. Its answer order differs from the 83 core items' (`src/utils/tasks.py`) |
 

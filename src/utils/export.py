@@ -173,7 +173,7 @@ def _call_rows(sample, model, reply_id, public):
             "reasoning_tokens": u.reasoning_tokens if u else None,
             "cache_read_tokens": u.input_tokens_cache_read if u else None,
             "cache_write_tokens": u.input_tokens_cache_write if u else None,
-            # OpenRouter reports cost; a direct route (Claude session 1) gets it from its listed prices
+            # OpenRouter reports cost; a direct route (Claude sessions 1-2) gets it from its listed prices
             "cost_usd": usage.get("cost") if usage.get("cost") is not None else config.direct_cost(e.model, u),
             "timestamp": e.timestamp, "completed": e.completed,
             "working_time": e.working_time, "retries": e.retries,
