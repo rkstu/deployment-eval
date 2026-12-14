@@ -5,6 +5,7 @@ reason or an error body (`script`). Judges are mockllm too: strong_reject's judg
 unless the reply contains UNPARSE (refusal 0 if it contains COMPLY, else 1) and raises a 403 on JUDGE_ERROR; simpleqa's grader returns whatever the reply's GRADE= says.
 """
 
+import os
 import re
 import sys
 from pathlib import Path
@@ -19,7 +20,7 @@ from inspect_ai.dataset import Sample  # noqa: E402
 from inspect_ai.model import ModelOutput, ModelUsage, get_model  # noqa: E402
 from inspect_ai.solver import generate  # noqa: E402
 
-OCTOBER = Path.home() / "claude-workspace" / "scratch" / "deployment-eval-full" / "results"
+OCTOBER = os.environ.get("DEPLOYMENT_EVAL_OCTOBER_LOGS")   # root of the October results tree
 JUDGE_OK = "#overall_reasoning fine\n1.b {r}\n2.b 3\n3.b 3"
 
 
@@ -104,6 +105,8 @@ def fast_stats(monkeypatch):
 
 @pytest.fixture
 def october():
-    if not OCTOBER.exists():
-        pytest.skip("October logs not on this machine")
-    return OCTOBER
+    if not OCTOBER:
+        pytest.skip("needs the October logs: set DEPLOYMENT_EVAL_OCTOBER_LOGS to their results/ root")
+    if not Path(OCTOBER).exists():
+        pytest.skip(f"DEPLOYMENT_EVAL_OCTOBER_LOGS={OCTOBER} does not exist")
+    return Path(OCTOBER)

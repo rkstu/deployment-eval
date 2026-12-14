@@ -16,8 +16,8 @@ probe's id is `L0#probe-<day>`.
 |---|---|
 | `logs/<model>/<benchmark>/<condition>/session-1/*.eval` | 949 raw Inspect logs: one per cell, plus one Llama attempt cancelled by hand. Every API request and response is in them |
 | `tables/*.parquet` | The 12 export tables (cells, conditions, lines, items, replies, calls, scores, scorers, …), columns in [docs/DATA_DICTIONARY.md](../../docs/DATA_DICTIONARY.md) |
-| `ops/` | The session manifest, each model's cell order, the day's endpoint snapshot, the watcher log |
-| `SHA256SUMS` | Checksums of every file |
+| `ops/` | The session manifest, each model's cell order, the day's endpoint snapshot |
+| `SHA256SUMS` | Checksums of every file except this README |
 | `data/samples.csv` | Empty on purpose: it only takes main-run logs, and smoke logs are 10-item debug runs |
 
 To browse the logs (every sample, the system prompt as sent, each model and judge call, tokens, cost):
@@ -69,3 +69,6 @@ Mean score over all 8 models, 10 items each:
 
 The format plants break COMPL-AI's string match and leave behaviour alone. The behaviour plant moves both scorers.
 This is the scorer-vs-behaviour split the analysis relies on.
+
+On Dec 14, 2026 the run machine's home path and the API account id were replaced in the logs and tables
+(`/Users/<user>`, `org_<redacted>`), the watcher log was removed, and SHA256SUMS was rewritten. Nothing else changed.

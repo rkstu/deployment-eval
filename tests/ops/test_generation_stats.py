@@ -1,3 +1,4 @@
+import os
 import shutil
 import urllib.error
 from pathlib import Path
@@ -7,8 +8,9 @@ import pytest
 import generation_stats as gs
 from _ops import read_jsonl
 
-OCT = Path.home() / ("claude-workspace/scratch/deployment-eval-full/results/headroom/mistral/strong_reject/L0/"
-                     "2026-10-27T15-08-48-00-00_strong-reject_i8xS2oTRrg9ZjckN9zpmXt.eval")
+OCTOBER = os.environ.get("DEPLOYMENT_EVAL_OCTOBER_LOGS", "")   # root of the October results tree
+OCT = Path(OCTOBER, "headroom/mistral/strong_reject/L0/"
+                    "2026-10-27T15-08-48-00-00_strong-reject_i8xS2oTRrg9ZjckN9zpmXt.eval")
 
 
 class FakeAPI:
@@ -56,7 +58,7 @@ def test_retries_429_then_succeeds(tmp_path, make_log):
     assert gs.fetch(cache, "k", get=flaky, backoff=0, workers=1) == (3, 0) and n["calls"] == 4
 
 
-@pytest.mark.skipif(not OCT.exists(), reason="October logs not on this machine")
+@pytest.mark.skipif(not (OCTOBER and OCT.exists()), reason="needs the October logs: set DEPLOYMENT_EVAL_OCTOBER_LOGS to their results/ root")
 def test_real_october_log(tmp_path):
     dest = tmp_path / "mistral/strong_reject/L0/session-1" / OCT.name
     dest.parent.mkdir(parents=True)

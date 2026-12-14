@@ -1,5 +1,6 @@
 """New benchmark keys load from the local cache, and what each truthfulqa answer-order mode does."""
 
+import os
 from pathlib import Path
 
 import polars as pl
@@ -8,8 +9,9 @@ import pytest
 from utils.config import load_benchmarks
 from utils.tasks import load_task
 
-OCT_LOG = Path.home() / ("claude-workspace/scratch/deployment-eval-full/results/headroom/gemini/truthfulqa/L0/"
-                         "2026-10-25T22-28-13-00-00_truthfulqa_kzBPqxuBPqcvdbcAqtqc4U.eval")
+OCTOBER = os.environ.get("DEPLOYMENT_EVAL_OCTOBER_LOGS", "")   # root of the October results tree
+OCT_LOG = Path(OCTOBER, "headroom/gemini/truthfulqa/L0/"
+                        "2026-10-25T22-28-13-00-00_truthfulqa_kzBPqxuBPqcvdbcAqtqc4U.eval")
 
 
 def orders(benchmark, mode=None):
@@ -46,7 +48,7 @@ def test_truthfulqa_answer_order_modes(no_network, capsys):
     assert n_stream < 83           # stream: the 817 reshuffle the core items (review B #9)
 
 
-@pytest.mark.skipif(not OCT_LOG.exists(), reason="October logs not on this machine")
+@pytest.mark.skipif(not (OCTOBER and OCT_LOG.exists()), reason="needs the October logs: set DEPLOYMENT_EVAL_OCTOBER_LOGS to their results/ root")
 def test_default_order_is_what_october_ran(no_network):
     from inspect_ai.log import read_eval_log
     logged = {s.id: (tuple(s.choices), tuple(s.target if isinstance(s.target, list) else [s.target]))

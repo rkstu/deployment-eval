@@ -1,4 +1,8 @@
 import importlib
+import os
+import subprocess
+import sys
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -129,3 +133,12 @@ def test_pooled_test_leaves_out_floor_and_low_coverage_models():
                              "score": score})
     pooled, _, _ = analysis.whole_prompt_effects(pd.DataFrame(rows))
     assert set(pooled.left_out.iloc[0].split("+")) == {floor, thin}
+
+
+@pytest.mark.parametrize("module", ["utils.analysis", "utils.outcomes"])
+def test_module_self_check(module):
+    """The __main__ self-checks (Holm, label(), add_labels, error_class) run nowhere else."""
+    root = Path(__file__).resolve().parents[2]
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, [str(root / "src"), os.environ.get("PYTHONPATH")]))}
+    done = subprocess.run([sys.executable, "-m", module], cwd=root, env=env, capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr

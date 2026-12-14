@@ -105,11 +105,11 @@ def test_public_scrubs_key_paths_and_drops_prompt_text(tree):
     t = export.build_tables(tree, public=True)
     errors = pd.concat([t["replies"].error_message, t["calls"].error]).dropna()
     assert errors.str.contains("402").any()
-    assert not errors.str.contains("9a92dc7c|org_3J|/Users/").any()
+    assert not errors.str.contains("0123abcd4567ef89|org_TEST|/Users/").any()
     assert errors.str.contains("workspaces/<redacted>/keys/<redacted>").any()
     assert t["conditions"].text.isna().all() and t["lines"].text.isna().all()
     private = export.build_tables(tree)
-    assert pd.concat([private["replies"].error_message, private["calls"].error]).dropna().str.contains("9a92dc7c").any()
+    assert pd.concat([private["replies"].error_message, private["calls"].error]).dropna().str.contains("0123abcd4567ef89").any()
 
 
 def test_scrub():

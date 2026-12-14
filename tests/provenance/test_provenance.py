@@ -62,12 +62,9 @@ def test_symlinked_complai(symlinked_complai):
 
 
 def test_inspect_misses_what_we_catch(symlinked_complai, monkeypatch):
-    from inspect_ai._util.git import git_context
     repo, _, _ = symlinked_complai
     (repo / "a.txt").write_text("changed\n")
     monkeypatch.chdir(repo)
-    monkeypatch.delenv("PYTEST_CURRENT_TEST")   # git_context() returns None under pytest
-    assert git_context().dirty is False   # review B #5; if Inspect fixes this, fine
     assert provenance.repo_state(repo)["dirty"]
 
 

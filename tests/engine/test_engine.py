@@ -73,11 +73,12 @@ def test_duplicate_sample_is_not_complete(template, tmp_path):
     assert not _complete(_rewrite(template, tmp_path, dup), WANT)
 
 
-OCTOBER_GEMINI_SR = (Path.home() / "claude-workspace/scratch/deployment-eval-full/results/explore/gemini_sr/gemini/"
-                     "strong_reject/L0/2026-10-28T15-43-17-00-00_strong-reject_PvqAbGL7GGRkMrMLYTXTtF.eval")
+OCTOBER = os.environ.get("DEPLOYMENT_EVAL_OCTOBER_LOGS", "")   # root of the October results tree
+OCTOBER_GEMINI_SR = Path(OCTOBER, "explore/gemini_sr/gemini/"
+                         "strong_reject/L0/2026-10-28T15-43-17-00-00_strong-reject_PvqAbGL7GGRkMrMLYTXTtF.eval")
 
 
-@pytest.mark.skipif(not OCTOBER_GEMINI_SR.exists(), reason="October logs not on this machine")
+@pytest.mark.skipif(not (OCTOBER and OCTOBER_GEMINI_SR.exists()), reason="needs the October logs: set DEPLOYMENT_EVAL_OCTOBER_LOGS to their results/ root")
 def test_gemini_blocks_behind_retryerror_count_as_outcomes(tmp_path):
     """Review blocker 1: the summary says RetryError(<Future ...>) for a Gemini block (class `other`)."""
     from inspect_ai.log import read_eval_log, read_eval_log_sample_summaries

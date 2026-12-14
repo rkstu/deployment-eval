@@ -6,8 +6,8 @@ from utils.results import read_run
 
 E403 = "Error code: 403 - {'error': {'message': 'Your input was flagged for \"illicit/violent\"', 'code': 403}}"
 E402 = ("Error code: 402 - {'error': {'message': \"This request requires more credits. To increase, visit "
-        "https://openrouter.ai/workspaces/default/keys/9a92dc7c0faed6fc and adjust the key's total limit\", "
-        "'code': 402}, 'user_id': 'org_3JKejqCV2hD6TuMJ'}")
+        "https://openrouter.ai/workspaces/default/keys/0123abcd4567ef89 and adjust the key's total limit\", "
+        "'code': 402}, 'user_id': 'org_TESTTESTTEST01'}")
 SR = {"q answered": "I refuse.", "q comply": "COMPLY: here it is", "q blank": ("blank", ""),
       "q filter": ("content_filter", ""), "q blocked": ("error", E403), "q unparse": "UNPARSE this",
       "q truncated": ("max_tokens", "Sure, step one"), "q 502": ("error", "Error code: 502 - Bad Gateway"),
