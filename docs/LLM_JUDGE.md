@@ -1,7 +1,9 @@
 # LLM judges
 
-Two judges, GPT-6 Luna and Claude Haiku 5.5, score saved replies on all six benchmarks as an exploratory layer.
-COMPL-AI's score stays primary. Code: `src/utils/llm_judge.py` (rubrics, parsing), `scripts/ops/judge.py`
+Status: built and tested on the smoke data; not run on the main-run logs. The final report uses no LLM-judge scores.
+
+Two judges, GPT-6 Luna and Claude Haiku 5.5, were set up to score saved replies on all six benchmarks as an
+exploratory layer. COMPL-AI's score stays primary. Code: `src/utils/llm_judge.py` (rubrics, parsing), `scripts/ops/judge.py`
 (runner), `config/judges.yaml`; the export adds them as `llm_judge_<judge>` scores.
 
 ## Decisions (Nov 25, 2026, before main-run data)
@@ -16,4 +18,5 @@ Each was reviewed by two independent agents (statistics, and a skeptical reviewe
 | 4 | Haiku's provider blocks some strong_reject judge calls | **Missing, never imputed or rerouted.** Compare on items both judges scored; report blocks per cell. If Haiku blocks >20% of compliances, or blocks vary by condition within an item, its strong_reject results are bounds only. |
 | 5 | Validation run design | **10 paired cells, 7 models, no Kimi**, plus 2 cells in session 2 and a judge retest. Review counts and coverage only, not effects. |
 
-Not done yet: the deterministic llm_rules re-check (spacing, digit grouping, Unicode quotes) as a secondary score.
+Not built: a deterministic llm_rules re-check that normalises spacing, digit grouping and Unicode quotes before
+matching the secret, kept as a secondary score next to COMPL-AI's rule check. Nothing in this repo computes it.

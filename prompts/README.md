@@ -100,7 +100,7 @@ prompts/
 ├── neutral/              2 neutral prompts, plus audits/ (audit tool responses)
 ├── spans/                11 AISPA problematic spans
 ├── defenses/             4 defensive instructions, one per dimension
-├── plants/               planted-control rules (DRAFT wording, see plants/README.md)
+├── plants/               planted-control rules, run as exploratory controls outside v4 (plants/README.md)
 ├── variants/             exploratory conditions written by src/utils/variants.py (gitignored)
 └── aispa/
     ├── raw/              the AISPA source prompts and audits our components and whole prompts come from

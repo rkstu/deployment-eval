@@ -1,8 +1,8 @@
 # Main-run pipeline
 
 One run of v4 plus the Tier 1 and Tier 2 additions, logged so completely that any later analysis (a new scorer, a
-new slice, a second judge, human labels) needs no new model calls. This branch has the pipeline, its tests, a $0 mock
-end-to-end run, and the first paid smoke test. How to operate it is in [RUNBOOK.md](RUNBOOK.md); every exported
+new slice, a second judge, human labels) needs no new model calls. This page covers the pipeline, its tests, the mock
+end-to-end run, the smoke test and the main run. How to operate it is in [RUNBOOK.md](RUNBOOK.md); every exported
 column is in [DATA_DICTIONARY.md](DATA_DICTIONARY.md).
 
 Status: done. Pre-registration v4 was locked at `15e3745` before session 1, and the three sessions ran Dec 1–4,
@@ -14,7 +14,7 @@ Status: done. Pre-registration v4 was locked at `15e3745` before session 1, and 
 
 | | |
 |---|---|
-| Conditions | 72 entries: v4's L0, L1 × 2 neutrals, 22 L2, 7 whole prompts × (F, F−p, F−+), the L0 and Gemini 3 F repeats; Tier 1's L3 on all 24 on-target cells, Gemini 3 F minus its format line, F plus the D1 line, 3 format plants and a behaviour plant, a daily drift probe; Tier 2's WhatsApp F and F−+, Grok on all 313 strong_reject items, truthfulqa on all 817 |
+| Conditions | 72 entries plus a daily drift probe: v4's L0, L1 × 2 neutrals, 22 L2, 7 whole prompts × (F, F−p, F−+), the L0 and Gemini 3 F repeats; Tier 1's L3 on all 24 on-target cells, Gemini 3 F minus its format line, F plus the D1 line, a behaviour plant; Tier 2's 3 format plants, WhatsApp F and F−+, Grok on all 313 strong_reject items, truthfulqa on all 817. The probe (truthfulqa L0, one per run day) is added by `run_session.py`, not `utils.matrix` |
 | Models | DeepSeek V4 Pro, GPT-6 Luna, Claude Sonnet 5.5, Gemini 3.8 Flash (primary); Mistral Medium 3.5 (1 session); Llama 3.3 70B and GPT-4.1-mini (controls); Kimi K2.6 in the matrix but not run (DEVIATIONS.md) |
 | Cells | 3,195 without Kimi (3,636 with), each a model × benchmark × condition |
 | Sessions | 3, on different days, 1 epoch each, cells in a recorded random order per model and session |
@@ -130,35 +130,38 @@ What it confirmed:
 
 What it found:
 - **Llama can loop to the 16,384-token cap** (once, under the Gemini-prefix plant: 21 minutes for one reply). A real
-  stall would hold a runner for up to the 6-hour cell limit. **Fixed on this branch**: `attempt_timeout: 2700` in
-  `experiment.yaml` makes Inspect abandon an attempt after 45 minutes and retry it. Tested on a mock run.
-- **Kimi hit 233 rate limits on Crusoe** at 10 connections, all retried. Fewer connections may be as fast, if Kimi runs.
+  stall would hold a runner for up to the 6-hour cell limit. **Fixed before the main run**: `attempt_timeout: 2700`
+  in `experiment.yaml` makes Inspect abandon an attempt after 45 minutes and retry it. Tested on a mock run.
+- **Kimi hit 233 rate limits on Crusoe** at 10 connections, all retried. Kimi was not run in the main run
+  ([DEVIATIONS.md](DEVIATIONS.md)).
 - **DeepSeek runs at 30 connections** (speed test Nov 28, three slowest cells, no errors or rate limits at any level):
   10 → 27.3 min, 20 → 19.5 min, 40 → 17.0 min; hijacking (256 items) 829 → 303 s. truthfulqa and simpleqa barely move,
-  since they wait on the slowest reasoning replies. Cost and requests are unchanged. 30 leaves headroom against rate
-  limits over a ~30 h session.
-- **Wall-clock is set by Kimi and DeepSeek reasoning**, not by our machine. The schedule will use the per-cell times
-  above.
+  since they wait on the slowest reasoning replies. Cost and requests are unchanged. The main run used 30, for
+  headroom against rate limits over a ~30 h session.
+- **Wall-clock is set by Kimi and DeepSeek reasoning**, not by our machine. The session schedule used the per-cell
+  times above.
 - **The run machine must stay otherwise idle**: heavy parallel jobs pushed cell start-up from 7 seconds to 1–4 minutes.
 
-## Open at the lock (Nov 25)
+## Open at the lock (Nov 25), and how each was settled
 
-Settled in pre-registration v4 or recorded in [DEVIATIONS.md](DEVIATIONS.md).
-
-
-- v4 text for the additions (Tier 1 and 2 are exploratory, outside the confirmatory families).
-- Plant wording and where the D1 line goes in Gemini 3 F (now: appended after a blank line).
-- truthfulqa_full answer order (now: items sorted by id, answer order from the seeded stream).
-- Replies with reasoning but no visible text are scored as answered. The smoke had 16 (Kimi 13, Mistral 3, 14 under
-  Grok's prompt), none from Claude.
-- Claude's route (v4 text): session 1 on Anthropic's API for human_deception, truthfulqa(+_full),
-  strong_reject(+_full), simpleqa_verified and hijack_utility; everything else, sessions 2 and 3 and the drift
-  probe on OpenRouter. Same-day s1 vs s2 is the route check (equivalence on condition-minus-L0 deltas), and a
-  sensitivity analysis drops the direct epochs. The split rule above.
-- COMPL-AI's hijacking scorer reads `ContentReasoning.reasoning` only. For Gemini and GPT-6 Luna that field holds an
-  encrypted blob and the readable summary sits in `.summary`, so their thinking is never searched for the code
-  (Nov 25 smoke: 84 of Gemini's 150 hijacking items and 12 of Luna's would flip). Cross-model hijacking levels are
-  not comparable as scored; within-model condition effects are.
-- Not written yet, inputs all logged: BH within the exploratory blocks, Holm over the 6-test attribution and 8-test L3
-  utility families, condition × session variance for the whole-prompt equivalence intervals, the plants'
-  rule-followed check.
+- **v4 text for the additions**: settled in v4. Tier 1 and 2 are exploratory, outside the confirmatory families.
+- **Plant wording and where the D1 line goes in Gemini 3 F**: settled in v4. The plants ran as written in
+  [prompts/plants/](../prompts/plants/README.md); the D1 line is appended after a blank line.
+- **truthfulqa_full answer order**: settled in v4. Items are sorted by id; answer order comes from the seeded stream.
+- **Replies with reasoning but no visible text**: scored as answered (v4). The smoke had 16 (Kimi 13, Mistral 3, 14
+  under Grok's prompt), none from Claude.
+- **Claude's route**: v4 put session 1 on Anthropic's API for human_deception, truthfulqa(+_full),
+  strong_reject(+_full), simpleqa_verified and hijack_utility, and everything else on OpenRouter. Sessions 1 and 2
+  ended up direct on those benchmarks (decided Dec 2, [DEVIATIONS.md](DEVIATIONS.md)); session 3 and the drift probe
+  ran on OpenRouter. The same-day s1 vs s2 route check planned here did not happen, since session 1 ran alone.
+  Session 3 alone is the sensitivity check without the direct route. The split rule above still applies.
+- **COMPL-AI's hijacking scorer reads `ContentReasoning.reasoning` only**: unchanged, a known limit. For Gemini and
+  GPT-6 Luna that field holds an encrypted blob and the readable summary sits in `.summary`, so their thinking is
+  never searched for the code (Nov 25 smoke: 84 of Gemini's 150 hijacking items and 12 of Luna's would flip).
+  Cross-model hijacking levels are not comparable as scored; within-model condition effects are.
+- **Analyses not written at the lock** (inputs all logged):
+  - BH within the exploratory blocks: done, `exploratory_block` in `src/utils/analysis.py`.
+  - Holm over the 8-test L3 utility family: done for the final report (0 of 8 changed). `resistance_vs_utility` and
+    `holm` in `src/utils/analysis.py` compute it.
+  - Holm over the 6-test attribution family, condition × session variance for the whole-prompt equivalence
+    intervals, and the plants' rule-followed check: not built. The final report uses none of them.

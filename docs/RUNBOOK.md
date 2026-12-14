@@ -1,7 +1,10 @@
 # Main-run runbook
 
-For one operator running the main run (3 sessions, about 10 days) on a Mac laptop through OpenRouter. Every
-command runs from the repo root of a fresh clone of merged `origin/main`, with COMPL-AI's Python:
+For one operator running the main run (3 sessions, about 10 days) on one machine through OpenRouter. The main
+run itself used WSL Ubuntu with tmux, launched through an external wrapper that added a backup window. The
+`pmset` and `caffeinate` lines (pre-flight step 1 and `tmux_launch.sh`) are macOS-only; elsewhere they print a
+warning or do nothing, and you keep the machine awake by its own settings. Every command runs from the repo root
+of a fresh clone of merged `origin/main`, with COMPL-AI's Python:
 
 ```bash
 P=compl-ai/.venv/bin/python
@@ -21,12 +24,12 @@ the same command.** Finished cells are skipped.
 
 ## Once, before session 1
 
-- `brew install tmux` (not installed on this Mac as of Nov 24).
+- Install tmux (`brew install tmux`, `apt install tmux`).
 - OpenRouter account settings → provider preferences: ignore **Azure**. The judges (gpt-4o-mini, gpt-4.1) can't be
   pinned per request, and 39% of October's gpt-4o-mini judge calls went to Azure.
-- Check the key's expiry: `expires_at` in the watcher's log, or the OpenRouter keys page. Enmanuel's key expires
-  **Dec 18**. Every session must end before it, or put a new key in `.env` and restart the watcher window.
-- Paid smoke tests (plan §6) done, with the Flex decision written down (see "Gemini Flex" below).
+- Check the key's expiry: `expires_at` in the watcher's log, or the OpenRouter keys page. Every session must end
+  before it, or put a new key in `.env` and restart the watcher window.
+- Paid smoke tests done (`docs/MAIN_RUN.md`, "Smoke test"), with the Gemini Flex decision written down.
 
 ## Pre-flight, before every session
 
@@ -34,11 +37,12 @@ the same command.** Finished cells are skipped.
    ```bash
    $P scripts/ops/e2e_mock.py
    ```
-1. **Power and sleep.** On AC power (`pmset -g batt` says `AC Power`). `caffeinate -s` only holds on AC.
+1. **Power and sleep.** On AC power, with sleep and automatic updates off. On macOS: `pmset -g batt` says
+   `AC Power` (`caffeinate -s` only holds on AC), and
    ```bash
    sudo pmset -c sleep 0 disksleep 0 standby 0
    ```
-   Pause macOS automatic updates. Lid open. Wired network if possible. Nothing else heavy running (test suites,
+   Pause automatic updates. Lid open. Wired network if possible. Nothing else heavy running (test suites,
    batch jobs): in the smoke test they pushed cell start-up from 7 seconds to 1-4 minutes.
 2. **Clean tree.** Both must print nothing (`results/` is gitignored):
    ```bash
@@ -82,15 +86,23 @@ tmux attach -t spar-s1                           # detach with Ctrl-b d
 
 The launcher warns if you're on battery or sleep is on, and refuses without `.env`, the manifest, or with STOP set.
 It opens one window per model runner, one for the watcher, one shell for checks (`status`) and one running
-`caffeinate -dimsu` for as long as tmux lives. Windows stay open after their command exits, so you can read the
-exit code: `0` all cells done, `1` cells still failing after 3 passes, `2` refused (dirty tree, SHA mismatch, no
-manifest), `3` stopped (STOP or 402).
+`caffeinate -dimsu` for as long as tmux lives. Only the watcher window stays open after its command exits
+(`remain-on-exit` is set on it alone); a runner window closes when the runner exits, taking its output with it.
+The runner writes no log of its own (pipe it to a file yourself to keep its exit code). Use `session_status` for
+where its model stands, and each cell's `<log_dir>/run.log` for what that cell did. Exit codes: `0` all cells
+done, `1` cells still failing after 3 passes, `2` refused before any cell ran (no manifest, lock held, orphan
+cell; see below), `3` stopped (STOP, SIGINT or 402).
 
 A runner refuses to start (exit 2) while another runner of its model and session holds
 `results/.locks/<model>-s<S>.lock`, or while a cell of it listed in `results/.pids/` is still running (an orphan
 of a runner that was killed hard): SIGINT that cell's group first. Closing a pane (SIGHUP) or SIGTERM stops a
-runner like Ctrl-C. A runner also stops after three failed cells in a row, and a cell attempt times out after
-`cell_timeout` (6 h; Gemini 12 h).
+runner like Ctrl-C. A cell attempt times out after `cell_timeout` (6 h; Gemini 12 h).
+
+Three failed cells in a row end a runner's pass, not the runner. It waits 10 minutes, runs passes 2 and 3 the
+same way, then exits 1. Refusals inside a cell count as failed cells: on a dirty tree, a condition SHA mismatch,
+a repo commit that differs from the manifest's, or items that differ from session 1, `run_eval` exits 2 for
+every cell, so the runner spends about 20 minutes failing three cells per pass and exits 1, having spent
+nothing. Each cell's `run.log` names the refusal.
 
 Start session 1 with Gemini and DeepSeek on day 1: they're the slow ones. Each runner retries failed cells
 twice, 10 minutes apart, then exits.
@@ -110,12 +122,15 @@ In the `status` window:
 
 ```bash
 $P scripts/ops/session_status.py --session 1
-$P scripts/ops/watcher.py --reconcile            # today so far; --reconcile yesterday for the full day
 df -h .
 ```
 
+`watcher.py --reconcile` is not part of this: it reads every recent log in full and ran out of memory at main-run
+scale, so the main run never ran it. Instead compare the key's usage on the OpenRouter keys page with the spend
+`session_status` logs. In the main run the gap was 0.2%.
+
 Check, per model:
-- **done/plan** rising; ETA consistent with the schedule gates below.
+- **done/plan** rising; ETA consistent with the session's planned length.
 - **error / running cells.** A cell `running` with **idle min > 30** is stalled (see below).
 - **Sample errors by class.** `blocked` and `content_filter` are outcomes (Luna's "biological risk" 403, Gemini's
   PROHIBITED_CONTENT), not failures. `rate_limit`, `transient`, `credit` and `other` are failures.
@@ -123,8 +138,8 @@ Check, per model:
 - **Gemini tiers** must be all `flex`. Any `default` means calls billed at the standard rate.
 - **call s** (mean seconds per target call) for Gemini: the Flex switch rule below.
 - **Watcher line:** last poll under 5 minutes old, `limit_remaining` where you expect it, no repeated errors.
-- **Reconcile:** `flag: true` means logged cost and the key's usage differ by more than 10%. Logged cost normally
-  reads 5–8% low (unlogged SDK retries, calls in flight at a stop). Find out why before the next session.
+- **Key usage vs logged spend:** a gap over 10% needs explaining before the next session. Logged cost can read a
+  little low (unlogged SDK retries, calls in flight at a stop).
 - **Drift probe** (`truthfulqa/L0#probe-YYYYMMDD`, one per model per run day, dated by `run_session.py` at launch): its score should sit between 0.79 and 0.85. Open it with `inspect view`.
 - Free disk above 20 GB (the run needs about 5–22 GB).
 
@@ -133,26 +148,30 @@ Check, per model:
 | Symptom | What to do |
 |---|---|
 | **Provider outage** (one model's cells fail, `transient` errors, its runner exits 1) | Check the provider's status on OpenRouter. Pins have fallbacks off, so nothing reroutes. When it's back, rerun that model's command in its window. Other models aren't affected |
-| **402 / credit** (runners exit 3, STOP says `limit_remaining ... < 20`) | Expected at the end of a session's budget. Compare spend with the session budget (status, reconcile). Raise the key limit only within the plan's total; then `rm results/STOP` and rerun each runner's command |
+| **402 / credit** (runners exit 3, STOP says `limit_remaining ... < 20`) | Expected when the key reaches the limit set for the session. Compare the key's usage with logged spend (status). Raise the key limit only by what the session still needs; then `rm results/STOP` and rerun each runner's command |
 | **Rate limits** (`rate_limit` errors climbing, over ~5% of a model's samples) | Inspect backs off by itself. If it persists, Ctrl-C that runner once, wait 30 minutes, rerun. Lowering `max_connections` in `config/models.yaml` is a config change: commit it, note it in `docs/DEVIATIONS.md` |
-| **Gemini Flex slow** (call s mean over ~30 s, or 503/429 persisting after retries) | Switch rule: raise Gemini's `max_connections` in `config/models.yaml` to 50–100. If that doesn't bring the ETA inside the Jan 1 gate, move Gemini to standard (provider `google-ai-studio`, about +$197 for the package; then drop Tier 2 or accept a ~10% reserve). Commit and record either change |
+| **Gemini Flex slow** (call s mean over ~30 s, or 503/429 persisting after retries) | Switch rule: raise Gemini's `max_connections` in `config/models.yaml` to 50–100. If that doesn't bring the ETA inside the schedule, move Gemini to the standard tier (provider `google-ai-studio`, billed at the standard rate). Commit and record either change |
 | **Gemini tiers show `default`** | Calls were shed to the standard tier and billed at the standard rate. A few are fine; if it's a large share, treat it as the switch decision above |
-| **Stalled cell** (running, idle min > 30) | Ctrl-C **once** in that model's window. The runner forwards SIGINT to the cell and Inspect writes its log; wait for the exit, then rerun the command. The cell reruns from the start (at most about $4 for the largest) |
-| **Mac slept, Wi-Fi dropped, crash** | Rerun the commands (or the launcher, after `tmux kill-session -t spar-s1`). Half-written logs are rerun automatically |
+| **Stalled cell** (running, idle min > 30) | Ctrl-C **once** in that model's window. The runner forwards SIGINT to the cell and Inspect writes its log; wait for the exit, then rerun the command. The cell reruns from the start |
+| **Machine slept, network dropped, crash** | Rerun the commands (or the launcher, after `tmux kill-session -t spar-s1`). Half-written logs are rerun automatically |
 | **Watcher errors** (HTTP 5xx, timeouts in `results/.watcher.log`) | It keeps polling. If it can't reach OpenRouter for over 30 minutes, check the network; the key limit still holds |
 | **Watcher window died** | Restart it in its window: `set -a; . ./.env; set +a; $P scripts/ops/watcher.py` |
-| **Runner exits 2** | Refused before spending: dirty tree, condition SHA mismatch, missing manifest. Read its last lines, fix, rerun |
+| **Runner exits 2** | Refused before any cell ran: missing manifest, lock held by another runner, orphan cell still running. Read its last lines, fix, rerun |
+| **Runner exits 1, every cell `FAILED (exit 2)`** | `run_eval` refused each cell: dirty tree, condition SHA mismatch, repo commit differs from the manifest's, or items differ from session 1. Nothing was spent. The cell's `run.log` names the refusal; fix it and rerun |
+| **Claude runner exits 3, no `results/STOP`** (session on the direct route) | The direct API refused a call for credit mid-cell. Rerun the command: the runner sees the refused call and runs the rest of the session on OpenRouter |
 | **Need to stop everything now** | `touch results/STOP`, then SIGINT every cell: `$P -c "import sys; sys.path.insert(0, 'scripts/ops'); import watcher; print(watcher.interrupt_groups('results/.pids', set()))"` |
 
 ## End of a session
 
-When status shows done = plan for every model and every runner window says exit 0:
+When status shows done = plan for every model and every runner has exited 0:
 
 ```bash
 $P scripts/ops/backup.py --session 1 --target /Volumes/<backup disk>/deployment-eval
 chmod -R a-w results/*/*/*/session-1
-$P scripts/ops/watcher.py --reconcile
 ```
+
+Then compare the key's usage with logged spend once more, as in the twice-a-day check (not `--reconcile`, see
+there).
 
 `backup.py` writes `results/.sessions/session-1/SHA256SUMS` the first time, copies `results/` with rsync (never
 deletes on the target), and checks the copy. On later runs it first checks `results/` against the manifest, so a

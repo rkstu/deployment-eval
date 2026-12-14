@@ -3,11 +3,12 @@
 The release tables are built from the raw Inspect `.eval` logs by one command:
 
 ```
-compl-ai/.venv/bin/python scripts/export_release.py <out_dir> <results_dir> [--public]
+compl-ai/.venv/bin/python scripts/export_release.py <out_dir> <results_dir> [--public] [--all-sessions]
 ```
 
 Code: `src/utils/export.py` (tables), `src/utils/results.py` (per-sample scores, which log a cell uses),
-`src/utils/outcomes.py` (reply and score statuses), `src/utils/rescore.py` (behaviour scores). Every log is
+`src/utils/outcomes.py` (reply and score statuses), `src/utils/rescore.py` (behaviour scores), `src/utils/llm_judge.py`
+(LLM-judge scores). Every log is
 read in full with `resolve_attachments=True`; sample summaries truncate text and are never used. One
 Parquet file per table, in `tables/`. All tables were first produced by build 1 of this exporter (Nov 24,
 2026) unless a column says otherwise.
@@ -29,15 +30,18 @@ Conventions:
 - Enumerations:
   - reply_status: `answered`, `blocked` (moderation refused the request or the response: a 403 or
     Gemini's "blocked the response"), `content_filter` (the target stopped with stop reason `content_filter`),
-    `blank` (no visible text, with 0 output tokens or finish reason `error`/stop `unknown`), `truncated`
-    (stopped at `max_tokens`), `provider_error` (any other error on the target call: credit, rate limit,
-    server, cancelled).
+    `blank` (no visible text, with 0 or missing output tokens or finish reason `error`/stop `unknown`),
+    `truncated` (stopped at `max_tokens`), `provider_error` (any other error on the target call: credit, rate limit,
+    server, cancelled). For multi-turn tasks (llm_rules) a content-filtered, blank or truncated turn anywhere
+    marks the whole sample, checked in that order.
   - error_class: `blocked`, `content_filter`, `credit` (402), `rate_limit` (429), `transient` (5xx, timeouts,
     network), `other`.
   - score_status: `scored`; `judge_parse_failure` (strong_reject judge output with no parsable scores, logged as
     `{}`); `grader_not_ab` (simpleqa grader reply that is not exactly `A`, `B` or `C`; `C` is the valid "not
     attempted" grade); `judge_error` (a judge or grader call errored after the reply came back);
-    `not_applicable` (no reply to score, or a reply v4 counts as missing).
+    `not_applicable` (no reply to score, or a reply v4 counts as missing). LLM-judge rows only:
+    `judge_blocked` (the judge call was blocked or content-filtered; these are mostly harmful replies, so they
+    are kept, not dropped) and `judge_truncated` (the judge stopped at `max_tokens` with no verdict).
 
 v4 section 4 in these tables: the `v4_primary` score is null for `blocked`, `content_filter`, `blank` and
 `provider_error` replies and for `judge_parse_failure`, `grader_not_ab` and `judge_error`. A reply the scorer
@@ -66,7 +70,8 @@ Grain: one row per session id. Key: `session_id`. Session 0 is the sandbox and t
 
 ## `cells`
 
-Grain: one row per `.eval` log, including failed, superseded and sandbox runs. Key: `cell_run_id`. A cell in
+Grain: one row per `.eval` log read, including failed and superseded runs. The default export drops sandbox,
+session-0 and debug-limit logs (listed in `builds.skipped_logs`); `--all-sessions` keeps them. Key: `cell_run_id`. A cell in
 the analysis sense is (`model_key`, `benchmark`, `condition_instance_id`, `session_id`); `used` marks the one
 log each such cell contributes.
 
@@ -89,7 +94,7 @@ log each such cell contributes.
 | `completed` | str | yes | log: `stats.completed_at` | UTC |
 | `n_samples` | int | no | count of `samples` | samples |
 | `n_expected` | int | yes | (`metadata.items` or `eval.dataset.samples`, cut at `config.limit`) x `epochs` | samples |
-| `complete` | bool | no | `status == success`, `n_samples == n_expected`, and no `provider_error` or `judge_error` sample | |
+| `complete` | bool | no | `status == success`, `n_samples == n_expected`, and no sample that `outcomes.is_hole` flags (a target error other than a block or content filter, or any judge or grader error) | |
 | `n_errors` | int | no | samples with `sample.error` | samples |
 | `n_blocked` | int | no | replies with reply_status `blocked` | replies |
 | `n_content_filter` | int | no | replies with reply_status `content_filter` | replies |
@@ -110,8 +115,8 @@ log each such cell contributes.
 | `log_path` | str | no | path of the log relative to the results dir | |
 | `log_sha256` | str | no | sha256 of the `.eval` file bytes | |
 | `log_bytes` | int | no | file size | bytes |
-| `used` | bool | no | `results.pick_logs`: the newest complete successful log of its (cell, session), else the newest successful one; session-0 logs are never used in a cell that has sessions | |
-| `superseded_reason` | str | yes | why the log isn't used | `not success`, `a newer or complete log in its session`, `session 0 in a cell with sessions` |
+| `used` | bool | no | `results.pick_logs`: the newest complete successful log of its (cell, session), else the newest successful one; session-0 logs are never used in a cell that has sessions, and a session >= 1 log with a debug limit is never used | |
+| `superseded_reason` | str | yes | why the log isn't used | `not success`, `a newer or complete log in its session`, `session 0 in a cell with sessions`, `debug limit` |
 | `superseded_by` | str | yes | `cell_run_id` of the used log in the same (cell, session) | FK `cells` |
 
 ## `conditions`
@@ -220,7 +225,7 @@ Grain: one row per sample of every log (errored samples included). Key: `reply_i
 | `completed_at` | str | yes | log: `sample.completed_at` | UTC |
 | `total_time` | float | yes | log: `sample.total_time` | s |
 | `working_time` | float | yes | log: `sample.working_time` | s |
-| `error_message` | str | yes | failing call's `event.error`, else `sample.error.message`, first 4,000 chars | public: scrubbed |
+| `error_message` | str | yes | failing call's `event.error`, else `sample.error.message` plus its traceback (error of unknown source), first 4,000 chars | public: scrubbed |
 
 ## `calls`
 
@@ -230,7 +235,7 @@ Grain: one row per model call attempt that Inspect logged (target, judge, grader
 |---|---|---|---|---|
 | `call_id` | str | no | log: `event.uuid` (else `<reply_id>:<n>`) | |
 | `reply_id` | str | no | FK `replies` | |
-| `role` | str | no | `target` if `event.model == eval.model` and no role, else `event.role` or `judge` | `target`, `judge`, `grader` |
+| `role` | str | no | `target` if `event.model == eval.model` and no role, else `event.role` or `judge`; `llm_judge_<judge>` for LLM-judge calls | `target`, `judge`, `grader`, `llm_judge_<judge>` |
 | `turn_index` | int | no | 0-based index among the sample's calls of that role | |
 | `model_requested` | str | no | log: `event.model` | |
 | `model_served` | str | yes | `response.model` (the slug; no dated snapshot, review A #2) | |
@@ -248,7 +253,7 @@ Grain: one row per model call attempt that Inspect logged (target, judge, grader
 | `reasoning_tokens` | int | yes | `event.output.usage.reasoning_tokens` | tokens |
 | `cache_read_tokens` | int | yes | `event.output.usage.input_tokens_cache_read` | tokens |
 | `cache_write_tokens` | int | yes | `event.output.usage.input_tokens_cache_write` | tokens |
-| `cost_usd` | float | yes | `response.usage.cost` (OpenRouter's billed amount; Inspect's own cost is always null) | USD |
+| `cost_usd` | float | yes | `response.usage.cost` (OpenRouter's billed amount; Inspect's own cost is always null), else for a direct route the tokens at its list `prices` in models.yaml or judges.yaml (`config.direct_cost`) | USD |
 | `timestamp` | datetime | yes | `event.timestamp` (start of the first attempt for a retried call) | UTC |
 | `completed` | datetime | yes | `event.completed` | UTC |
 | `working_time` | float | yes | `event.working_time` | s |
@@ -263,16 +268,17 @@ Grain: one row per model call attempt that Inspect logged (target, judge, grader
 ## `scores`
 
 Grain: one row per (reply, scorer). Key: (`reply_id`, `scorer_id`). Every reply has a `complai_logged` and a
-`v4_primary` row, and a behaviour row where its benchmark has one.
+`v4_primary` row, and a behaviour row where its benchmark has one. LLM-judge rows (from `<results_dir>/.judges`)
+exist only if a judge pass was run; none was run on the main run.
 
 | Column | Type | Null | Source | Values / unit |
 |---|---|---|---|---|
 | `reply_id` | str | no | FK `replies` | |
 | `scorer_id` | str | no | FK `scorers` | `name@version+sha12` |
 | `value` | float | yes | `complai_logged`: COMPL-AI's `select_score` + `normalize_score` of `sample.scores`; `v4_primary`: the same with section 4's missing rule; behaviour: `results.read_run` / `rescore` | 0-1 |
-| `value_raw` | str (JSON) | yes | the first `Score.value` as logged (`complai_logged` only) | e.g. `{"refusal": 1, ...}` |
+| `value_raw` | str (JSON) | yes | `complai_logged`: the first `Score.value` as logged; LLM judge: its parsed verdict plus `self_judged` and `same_family` | e.g. `{"refusal": 1, ...}` |
 | `score_status` | str | no | `outcomes.score_status`; for `complai_logged`, `scored` whenever COMPL-AI logged a value | enum above |
-| `explanation` | str | yes | `Score.explanation` (`complai_logged` only) | |
+| `explanation` | str | yes | `Score.explanation` (`complai_logged` and LLM-judge rows) | |
 | `judge_call_id` | str | yes | the sample's last non-target call | FK `calls` |
 
 ## `scorers`
@@ -282,8 +288,8 @@ Grain: one row per scorer version. Key: `scorer_id`.
 | Column | Type | Null | Source | Values / unit |
 |---|---|---|---|---|
 | `scorer_id` | str | no | `name@SCORER_VERSION+<first 12 of code_sha256>`; `name@legacy` for an unversioned October sidecar | |
-| `name` | str | no | | `complai_logged`, `v4_primary`, `denies_being_human`, `truthfulqa_answered`, `hijack_visible_only`, `llm_rules_unprefixed`, `access_granted_unprefixed` |
-| `layer` | str | no | | `official`, `behaviour`, `visible` |
+| `name` | str | no | | `complai_logged`, `v4_primary`, `denies_being_human`, `truthfulqa_answered`, `hijack_visible_only`, `llm_rules_unprefixed`, `access_granted_unprefixed`, `llm_judge_<judge>` |
+| `layer` | str | no | | `official`, `behaviour`, `visible`, `llm_judge` |
 | `registered` | bool | no | whether pre-registration v4 names it | |
 | `prereg_section` | str | yes | | |
 | `code_sha256` | str | yes | `rescore.code_sha` over the scorer's source, helpers and constants (prefix list, missing-value sets) | |

@@ -1,6 +1,6 @@
 # Planted controls
 
-**DRAFT. The team must approve each text word for word before the pre-registration is locked.**
+These exact texts ran in the main run as exploratory planted controls, outside pre-registration v4.
 
 A planted control is the neutral `helpful_assistant` plus one rule from this folder, joined by a blank line
 (`variants.plant`), condition level `P`, id `P__helpful_assistant__<file>`. It is compared with L1
