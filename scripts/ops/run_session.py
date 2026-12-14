@@ -84,7 +84,7 @@ def make_budget(results, session, cfg, cost=log_cost, env=None):
     """before_cell guard for a model on a direct route this session (models.yaml `direct`): before each cell,
     sums the logged cost of its session's logs so far. Once it reaches `budget_usd`, or a call was refused for
     credit, it sets DIRECT_SPENT so this and every later cell runs on OpenRouter (utils.config.route), and the
-    promo credit never runs dry mid-cell. Cells run one at a time per runner, so every log it reads is
+    direct account never runs dry mid-cell. Cells run one at a time per runner, so every log it reads is
     finished; each is read once."""
     import os
     from utils.config import DIRECT_SPENT

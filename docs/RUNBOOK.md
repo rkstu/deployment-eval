@@ -54,9 +54,9 @@ the same command.** Finished cells are skipped.
    ```
    The launcher then sets `HF_HUB_OFFLINE=1` for every runner. strong_reject's CSV still comes from
    raw.githubusercontent.com on each cell start, so the network must be up regardless.
-4. **Key limit.** In the OpenRouter keys page, set the run key's limit to **spend so far + this session's budget**
-   (about $710 for S1, $410–460 for S2 and S3). For a session in `claude.direct.sessions`, also set `budget_usd`
-   to the Anthropic Console balance minus a reserve ($25 in S1, $10 in S2) before writing its manifest. Load the key and check it took:
+4. **Key limit.** In the OpenRouter keys page, set the run key's limit to **spend so far + this session's budget**.
+   For a session in `claude.direct.sessions`, also set `budget_usd` to the most you will spend on the direct route
+   before writing its manifest. Load the key and check it took:
    ```bash
    set -a; source .env; set +a
    curl -s -H "Authorization: Bearer $OPENROUTER_API_KEY" https://openrouter.ai/api/v1/key \
@@ -100,8 +100,8 @@ window prints `DeepSeek window closed ... waiting` and sleeps; that's expected. 
 days, so the DeepSeek runner runs across days. Each pass of a runner adds that UTC day's drift probe
 (`truthfulqa/L0#probe-YYYYMMDD`); a runner that waits through midnight inside one pass gets the new day's probe
 on its next pass or relaunch. A cell that starts at 23:29 can finish after midnight, so a few
-peak-priced calls are possible; status counts them. To run DeepSeek after hours (~1.5x per cell; session 1's 236
-cells cost about +$20), `touch results/UNGATED` from the repo root: a waiting runner starts within a minute.
+peak-priced calls are possible; status counts them. To run DeepSeek after hours (about 1.5x the price per
+cell), `touch results/UNGATED` from the repo root: a waiting runner starts within a minute.
 `rm results/UNGATED` restores the window after the running cell. No restart. Note both times (UTC) in DEVIATIONS.md.
 
 ## Twice a day (about 5 minutes)
@@ -167,36 +167,10 @@ $P scripts/ops/generation_stats.py --session 1      # resumable; Ctrl-C and reru
 
 Then raise the key limit for the next session (pre-flight step 4) and start again from pre-flight.
 
-## Kimi gate (decide after session 1)
+## Gated models
 
-Kimi is in the team-agreed set, but the committed package leaves it out unless session 1 shows there's room
-(plan §7a). Before deciding, tell the team.
-
-1. S1 actual = the key's usage at the end of S1 minus at its start (watcher log), without Kimi.
-2. r = S1 actual / S1 point forecast without Kimi (about $557: review E's $709 for S1 less Kimi's $152; take the
-   final figure from `cost/mc_cost.py` for the locked package).
-3. Projected total = spend so far + r × (S2 + S3 + everything left, from the same forecast) + r × Kimi ($173 P50,
-   $207 P90).
-4. **Run Kimi only if the projected total with Kimi at P90 is ≤ $1,785.** As a rule of thumb, that holds only if S1
-   came in at or under its point forecast.
-
-If it passes: Kimi runs 1 epoch, so all of it is session-1 cells, and it must finish before it retires at the end
-of December (9–26 h of calls):
-
-```bash
-tmux new-window -t spar-s2 -n kimi "set -a; . ./.env; set +a; export HF_HUB_OFFLINE=1; exec $P scripts/ops/run_session.py --session 1 --model kimi --include-gated"
-```
-
-## Schedule gates
-
-| Gate | Date | If it slips |
-|---|---|---|
-| Key expires | Dec 18 | New key in `.env`, restart the watcher, set its limit before anything runs |
-| All three sessions done (target) | about Dec 12 | Three days of slack cover one lost day, not a rerun of a session |
-| Gemini, all sessions | before **Jan 1** | Flex (and the 0.5 discount) is likely promotional and may rise Jan 1: up to +$477. Watch Gemini's ETA from S1 on; apply the Flex switch rule early rather than late |
-| DeepSeek | 14:00–23:30 UTC each day | Enforced by the runner. `results/UNGATED` lifts it (see above); session 1's 236 after-hours cells cost about +$20 |
-| Kimi | before end of December | Retires; gate decision right after S1 |
-| Re-judge batch (strong_reject, simpleqa) | before about Jan 8 | One dated judge snapshot for every reply |
+Kimi K2.6 is in the matrix with `gated: true` and was not run in the main run (DEVIATIONS.md). A gated model runs only
+when its runner gets `--include-gated`.
 
 ## Files the ops scripts write
 

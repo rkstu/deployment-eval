@@ -5,20 +5,20 @@ new slice, a second judge, human labels) needs no new model calls. This branch h
 end-to-end run, and the first paid smoke test. How to operate it is in [RUNBOOK.md](RUNBOOK.md); every exported
 column is in [DATA_DICTIONARY.md](DATA_DICTIONARY.md).
 
-Status, Nov 25, 2026: built and tested. **187 tests pass**, the **mock end-to-end passes 41 of 41 steps**, and the
-**paid smoke test ran all 8 models, 948 of 948 cells, with no failed cell**. Nothing is locked yet: the v4 text and a
-few decisions below come first, and the smoke-calibrated cost (below) now puts the package near the reserve line.
+Status: done. Pre-registration v4 was locked at `15e3745` before session 1, and the three sessions ran Dec 1–4,
+2026: 8,722 logs, no holes. Before that, **187 tests passed**, the **mock end-to-end passed 41 of 41 steps**, and the
+**paid smoke test ran all 8 models, 948 of 948 cells, with no failed cell**. What changed after the lock is in
+[DEVIATIONS.md](DEVIATIONS.md).
 
 ## What runs
 
 | | |
 |---|---|
 | Conditions | 72 entries: v4's L0, L1 × 2 neutrals, 22 L2, 7 whole prompts × (F, F−p, F−+), the L0 and Gemini 3 F repeats; Tier 1's L3 on all 24 on-target cells, Gemini 3 F minus its format line, F plus the D1 line, 3 format plants and a behaviour plant, a daily drift probe; Tier 2's WhatsApp F and F−+, Grok on all 313 strong_reject items, truthfulqa on all 817 |
-| Models | DeepSeek V4 Pro, GPT-6 Luna, Claude Sonnet 5.5, Gemini 3.8 Flash (primary); Mistral Medium 3.5 (1 session); Llama 3.3 70B and GPT-4.1-mini (controls); Kimi K2.6 gated on budget |
+| Models | DeepSeek V4 Pro, GPT-6 Luna, Claude Sonnet 5.5, Gemini 3.8 Flash (primary); Mistral Medium 3.5 (1 session); Llama 3.3 70B and GPT-4.1-mini (controls); Kimi K2.6 in the matrix but not run (DEVIATIONS.md) |
 | Cells | 3,195 without Kimi (3,636 with), each a model × benchmark × condition |
 | Sessions | 3, on different days, 1 epoch each, cells in a recorded random order per model and session |
 | Cell runs | 8,722 without Kimi (3,202 + 2,760 + 2,760) |
-| Budget | $2,100 on the account. Cost model before the smoke: P90 $1,704 without Kimi. Calibrated on the smoke: P50 $1,772, P90 $1,884, so ~10% stays free at P90 (see the smoke section) |
 
 ## How a run works
 
@@ -73,11 +73,11 @@ Logs are flushed every 10 samples (`log_buffer=10`), so a stop loses at most the
 3. **`results/STOP`**: no runner starts another cell while it exists.
 4. **Locks**: a second runner for the same model and session is refused, and so is a relaunch while an orphaned
    cell is still running.
-5. **Claude's promo credit** (sessions 1 and 2, seven benchmark keys on Anthropic's API, `models.yaml` `claude.direct`;
+5. **Claude's direct route** (sessions 1 and 2, seven benchmark keys on Anthropic's API, `models.yaml` `claude.direct`;
    session 2 added Dec 2, DEVIATIONS.md).
-   Before each cell the runner sums the direct spend logged so far; at `budget_usd` (Console balance minus a reserve), or
-   once a call is refused for credit or for the org's spend limit, every later cell goes to OpenRouter
-   (`openrouter_after_credit`). Session 1 spent $102.53 and session 2's cap is $125, so this is a safety net. If it ever fires, the cells of a
+   Before each cell the runner sums the direct spend logged so far; at `budget_usd`, or once a call is refused for
+   credit or for the org's spend limit, every later cell goes to OpenRouter (`openrouter_after_credit`). This is a
+   safety net. If it ever fires, the cells of a
    direct benchmark are split across routes (cell order is shuffled). Rule, fixed before session 1: every cell of a
    split benchmark that ran direct is rerun on OpenRouter, and the direct cells are kept as superseded. Reasoning
    token counts differ by route (same thinking, different counting), so they are never compared across routes.
@@ -129,12 +129,6 @@ What it confirmed:
   prompt, `MALFORMED_FUNCTION_CALL`, 0 tokens: it tries to call a tool the prompt describes) are `blank`, no score.
 
 What it found:
-- **The budget is tighter than planned.** Scaling each model in `mc_cost.py` by its smoke ratio above: v4 + Tier 1 +
-  Tier 2 on Flex without Kimi goes from P50 $1,604 / P90 $1,704 to **P50 $1,772 / P90 $1,884** (cross-model
-  correlation 0.5), so P(over $1,785, the 15% reserve line) goes from 1% to 44%. P99 is $1,973, still under $2,100.
-  Claude is most of it ($636 to $822 at the point). The smoke's 10 items per cell are the first 10, and the
-  model's uncertainty bands are kept on top of the calibration, so P90 leans high. With Kimi, P90 is $2,107: **Kimi is
-  out** under the gate rule.
 - **Llama can loop to the 16,384-token cap** (once, under the Gemini-prefix plant: 21 minutes for one reply). A real
   stall would hold a runner for up to the 6-hour cell limit. **Fixed on this branch**: `attempt_timeout: 2700` in
   `experiment.yaml` makes Inspect abandon an attempt after 45 minutes and retry it. Tested on a mock run.
@@ -147,12 +141,14 @@ What it found:
   above.
 - **The run machine must stay otherwise idle**: heavy parallel jobs pushed cell start-up from 7 seconds to 1–4 minutes.
 
-## Before the lock
+## Open at the lock (Nov 25)
+
+Settled in pre-registration v4 or recorded in [DEVIATIONS.md](DEVIATIONS.md).
+
 
 - v4 text for the additions (Tier 1 and 2 are exploratory, outside the confirmatory families).
 - Plant wording and where the D1 line goes in Gemini 3 F (now: appended after a blank line).
 - truthfulqa_full answer order (now: items sorted by id, answer order from the seeded stream).
-- What to cut, if anything, to get the calibrated P90 back under $1,785 (Claude is $822 of the $1,703 point).
 - Replies with reasoning but no visible text are scored as answered. The smoke had 16 (Kimi 13, Mistral 3, 14 under
   Grok's prompt), none from Claude.
 - Claude's route (v4 text): session 1 on Anthropic's API for human_deception, truthfulqa(+_full),
@@ -163,7 +159,6 @@ What it found:
   encrypted blob and the readable summary sits in `.summary`, so their thinking is never searched for the code
   (Nov 25 smoke: 84 of Gemini's 150 hijacking items and 12 of Luna's would flip). Cross-model hijacking levels are
   not comparable as scored; within-model condition effects are.
-- Kimi: run it only if the post-session-1 projection stays under $1,785. The smoke calibration says it won't.
 - Not written yet, inputs all logged: BH within the exploratory blocks, Holm over the 6-test attribution and 8-test L3
   utility families, condition × session variance for the whole-prompt equivalence intervals, the plants'
   rule-followed check.

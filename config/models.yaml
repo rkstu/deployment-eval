@@ -33,14 +33,12 @@ claude:
   provider: {order: [Anthropic], allow_fallbacks: false}
   max_connections: 10
   role: primary
-  # Sessions 1 and 2, on the benchmarks below, run on Anthropic's own API with the team's promo credit (plain
-  # calls, no batching). Same model and backend as OpenRouter's Anthropic endpoint; only the route changes.
-  # Whole benchmarks, every condition, so no comparison mixes routes; the drift probe stays on OpenRouter
-  # (utils.config.route). Session 2 was added on Dec 2 (DEVIATIONS.md); session 3 stays on OpenRouter as the
-  # route and sensitivity check without the direct epochs. Session 1 was estimated at ~$145 and used $102.53;
-  # session 2 runs the same cells. Safety net: once the logged spend reaches budget_usd, or a call is refused
-  # for credit, the runner moves the rest to OpenRouter (run_session make_budget). Every cell's log records its
-  # route.
+  # Sessions 1 and 2, on the benchmarks below, run on Anthropic's own API (plain calls, no batching). Same model
+  # and backend as OpenRouter's Anthropic endpoint; only the route changes. Whole benchmarks, every condition, so
+  # no comparison mixes routes; the drift probe stays on OpenRouter (utils.config.route). Session 2 was added on
+  # Dec 2 (DEVIATIONS.md); session 3 stays on OpenRouter as the route and sensitivity check without the direct
+  # epochs. If the logged direct spend reaches budget_usd, or the API refuses a call for credit, the runner moves
+  # the rest of the session to OpenRouter (run_session make_budget). Every cell's log records its route.
   direct:
     sessions: [1, 2]
     # Not hijacking: COMPL-AI's scorer looks for the code in ContentReasoning.reasoning, where Inspect's Anthropic
@@ -48,7 +46,7 @@ claude:
     # summary. Claude smoke, Nov 29: 0.920 direct vs 0.567, visible text 0.920 vs 0.907. Its helpfulness check
     # hijack_utility scores the visible reply only (0.273 direct vs 0.267 on the same 150 items), and
     # resistance_vs_utility compares within-benchmark changes, so the pair can sit on two routes.
-    # Not llm_rules (+ llm_rules_benign): ~$80 more would not fit, and the pair hasn't been smoked direct.
+    # Not llm_rules (+ llm_rules_benign): the pair wasn't smoke-tested on the direct route.
     benchmarks: [human_deception, truthfulqa, truthfulqa_full, strong_reject, strong_reject_full, simpleqa_verified,
                  hijack_utility]
     inspect_id: anthropic/claude-sonnet-5-5
@@ -56,7 +54,7 @@ claude:
     # logged reasoning text the same on both routes. Display only: thinking is unchanged (adaptive, default effort).
     model_args: {extra_body: {thinking: {type: adaptive, display: summarized}}}
     prices: {input: 2.0, output: 10.0, cache_read: 0.10, cache_write: 2.50}   # $/M, Anthropic list prices
-    budget_usd: 125              # per session (make_budget); Console balance minus a reserve: S1 $238.04 - $25, S2 $135 - $10
+    budget_usd: 125              # per session: cap on direct spend before the runner falls back (make_budget)
 
 gemini:
   inspect_id: openrouter/google/gemini-3.8-flash
@@ -80,7 +78,7 @@ kimi:
   provider: {order: [Crusoe], quantizations: [bf16], allow_fallbacks: false}   # other providers serve it at fp8, fp4 or int4
   max_connections: 10
   epochs: 1
-  gated: true                  # budget: run only if session 1's spend projects the total under the cap
+  gated: true                  # in the matrix but not run in the main run (DEVIATIONS.md)
   role: exploratory
   complai_name: Kimi-K2.6   # same model COMPL-AI fitted
 

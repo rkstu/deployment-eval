@@ -52,7 +52,7 @@ DIRECT_SPENT = "DEPLOYMENT_EVAL_DIRECT_SPENT"   # set by run_session once a dire
 
 def route(model_cfg, session, benchmark, instance=None):
     """One model's config for one cell. A models.yaml `direct` block swaps in a direct provider API (Claude
-    on Anthropic's promo credit) for the sessions and benchmarks it lists. Whole benchmarks, every condition:
+    on Anthropic's API) for the sessions and benchmarks it lists. Whole benchmarks, every condition:
     each comparison sits inside one benchmark, so a route never differs within one. The drift probe stays on
     OpenRouter, so day drift isn't mixed with the route. Once the runner sets DIRECT_SPENT, the rest goes back
     to OpenRouter (the safety net, not the plan). The route is in every cell's log."""
