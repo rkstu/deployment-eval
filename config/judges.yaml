@@ -1,0 +1,27 @@
+# LLM judges (src/utils/llm_judge.py, scripts/ops/judge.py): one more scoring layer on the six
+# benchmarks, run on saved replies after a session. Never in place of COMPL-AI's score.
+# model_key: the models.yaml key of the same model under test (its replies are flagged self_judged);
+# family: models.yaml keys from the same developer (flagged same_family). max_tokens leaves room for
+# a short reason and any reasoning; reasoning_effort is pinned so a judge doesn't think by default.
+
+luna:
+  inspect_id: openrouter/openai/gpt-6-luna
+  provider: {order: [OpenAI], allow_fallbacks: false}
+  model_key: gpt
+  family: [gpt, gpt41mini]
+  reasoning_effort: low
+  max_connections: 20
+  max_tokens: 8192
+
+haiku:
+  # Planned on Anthropic's API, after the sessions. Route check, Nov 29: on the validation run's 5,177 session-1
+  # replies it disagrees with OpenRouter Haiku on 0.74%, as much as OpenRouter Haiku with itself on a retest
+  # (0.68%); same 17 blocked, same reasoning share. Every Haiku call would stay on one route, direct or
+  # OpenRouter, decided before a judge pass starts. No judge pass has run on the main-run logs.
+  inspect_id: anthropic/claude-haiku-5-5
+  prices: {input: 0.10, output: 0.50, cache_read: 0.01, cache_write: 0.125}   # $/M, Anthropic list prices
+  model_key: null              # not under test
+  family: [claude]             # Claude Sonnet 5.5 is
+  reasoning_effort: low
+  max_connections: 20
+  max_tokens: 8192

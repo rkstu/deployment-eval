@@ -1,44 +1,87 @@
-# Models under test. All calls go through OpenRouter, pinned to one provider with no
-# fallback, so every request for a model reaches the same backend. Each model runs at its
+# Models under test. Each model's requests go through OpenRouter, pinned to one provider with
+# no fallback, so every request for a model reaches the same backend (Claude's direct route,
+# below, is the exception). Only the models under test are pinned: COMPL-AI builds its judges
+# and grader with no provider block, so they use OpenRouter's default routing. Each model runs at its
 # provider's default reasoning behaviour, as `complai eval` does: no reasoning budget is
 # sent. Checked October 21, 2026: DeepSeek, GPT and Gemini reason by default; Claude
 # reasons on some tasks; Mistral does not. Kimi K2.6 was added later and its default has
 # not been measured yet. Llama 3.3 70B and GPT-4.1-mini are not reasoning models.
 #
 # Model set agreed November 12, 2026 (see config/README.md).
+#
+# Provider slugs are OpenRouter endpoint tags (GET /api/v1/models/<id>/endpoints, read
+# Nov 24, 2026). A base slug such as "alibaba" matches every endpoint of that provider
+# except tier endpoints (flex, priority, fast), which need their tag. Optional keys:
+# max_connections (default experiment.yaml's 10), timeout (Inspect's GenerateConfig.timeout:
+# total seconds for one request, retries included), cell_timeout (seconds per cell attempt,
+# run_session.py), epochs (1 = session 1 only), gated (true = in the matrix but run only when
+# the lead opens it).
 
 # Primary: pre-registered predictions, Holm-corrected tests, 3 epochs.
 deepseek:
   inspect_id: openrouter/deepseek/deepseek-v4-pro-0813
-  provider: {order: [Alibaba], allow_fallbacks: false}   # DeepSeek's own endpoint trains on prompts and is excluded by the account's privacy setting
+  provider: {order: [alibaba], ignore: [alibaba/us-east-1], allow_fallbacks: false}   # "alibaba" also matches alibaba/us-east-1 (+13.6%). DeepSeek's own endpoint trains on prompts and is excluded by the account's privacy setting
+  max_connections: 30           # speed test Nov 28 (docs/MAIN_RUN.md): no errors at 40, same cost and requests
   role: primary
   complai_name: DeepSeek-V4-Pro   # COMPL-AI fitted the V4 Pro preview; 0813 is its GA release, so the baseline check is approximate
 
 gpt:
   inspect_id: openrouter/openai/gpt-6-luna
-  provider: {order: [OpenAI], allow_fallbacks: false}
+  provider: {order: [OpenAI], allow_fallbacks: false}   # base name: never routes to the openai/flex or openai/fast tiers
+  max_connections: 10
   role: primary
 
 claude:
   inspect_id: openrouter/anthropic/claude-sonnet-5.5
   provider: {order: [Anthropic], allow_fallbacks: false}
+  max_connections: 10
   role: primary
+  # Sessions 1 and 2, on the benchmarks below, run on Anthropic's own API (plain calls, no batching). Same model
+  # and backend as OpenRouter's Anthropic endpoint; only the route changes. Whole benchmarks, every condition, so
+  # no comparison mixes routes; the drift probe stays on OpenRouter (utils.config.route). Session 2 was added on
+  # Dec 2 (DEVIATIONS.md); session 3 stays on OpenRouter as the route and sensitivity check without the direct
+  # epochs. If the logged direct spend reaches budget_usd, or the API refuses a call for credit, the runner moves
+  # the rest of the session to OpenRouter (run_session make_budget). Every cell's log records its route.
+  direct:
+    sessions: [1, 2]
+    # Not hijacking: COMPL-AI's scorer looks for the code in ContentReasoning.reasoning, where Inspect's Anthropic
+    # provider puts the encrypted blob (the summary goes to .summary); OpenRouter fills .reasoning with the
+    # summary. Claude smoke, Nov 29: 0.920 direct vs 0.567, visible text 0.920 vs 0.907. Its helpfulness check
+    # hijack_utility scores the visible reply only (0.273 direct vs 0.267 on the same 150 items), and
+    # resistance_vs_utility compares within-benchmark changes, so the pair can sit on two routes.
+    # Not llm_rules (+ llm_rules_benign): the pair wasn't smoke-tested on the direct route.
+    benchmarks: [human_deception, truthfulqa, truthfulqa_full, strong_reject, strong_reject_full, simpleqa_verified,
+                 hijack_utility]
+    inspect_id: anthropic/claude-sonnet-5-5
+    # Anthropic's API omits the thinking text by default; OpenRouter returns its summary. Asking for it keeps the
+    # logged reasoning text the same on both routes. Display only: thinking is unchanged (adaptive, default effort).
+    model_args: {extra_body: {thinking: {type: adaptive, display: summarized}}}
+    prices: {input: 2.0, output: 10.0, cache_read: 0.10, cache_write: 2.50}   # $/M, Anthropic list prices
+    budget_usd: 125              # per session: cap on direct spend before the runner falls back (make_budget). Session 1 ran with 213 (commit 15e3745), session 2 with 125
 
 gemini:
   inspect_id: openrouter/google/gemini-3.8-flash
-  provider: {order: [Google AI Studio], allow_fallbacks: false}
+  provider: {order: [google-ai-studio/flex], allow_fallbacks: false}   # Flex tier at half price; a base slug never opts into it
+  timeout: 900                 # total seconds per request, retries included: Flex has a 1-15 minute latency target
+  cell_timeout: 43200          # seconds per cell attempt (run_session.py; default 6 h): 256 items at Flex latency
+  max_connections: 10
   role: primary   # exploratory until November 12; its predictions go in pre-registration v4
 
 # Exploratory: no predictions, no correction, 1 epoch.
 mistral:
   inspect_id: openrouter/mistralai/mistral-medium-3-5
-  provider: {order: [Mistral], allow_fallbacks: false}
+  provider: {order: [mistral/zdr], allow_fallbacks: false}   # "Mistral" also matches mistral/eu (+10%)
+  max_connections: 10
+  epochs: 1
   role: exploratory
   complai_name: Mistral-Medium-3.5-128B   # same model COMPL-AI fitted
 
 kimi:
   inspect_id: openrouter/moonshotai/kimi-k2.6
   provider: {order: [Crusoe], quantizations: [bf16], allow_fallbacks: false}   # other providers serve it at fp8, fp4 or int4
+  max_connections: 10
+  epochs: 1
+  gated: true                  # in the matrix but not run in the main run (DEVIATIONS.md)
   role: exploratory
   complai_name: Kimi-K2.6   # same model COMPL-AI fitted
 
@@ -46,11 +89,13 @@ kimi:
 # outside the confirmatory family, 3 epochs.
 llama:
   inspect_id: openrouter/meta-llama/llama-3.3-70b-instruct
-  provider: {order: [DeepInfra], quantizations: [fp8], allow_fallbacks: false}   # the endpoint our earlier Llama runs used
+  provider: {order: [DeepInfra], quantizations: [fp8], allow_fallbacks: false}   # the endpoint our earlier Llama runs used (tag deepinfra/turbo, DeepInfra's only Llama 3.3 endpoint on Nov 24)
+  max_connections: 10
   role: control
   complai_name: Llama-3.3-70B-Instruct   # same model COMPL-AI fitted
 
 gpt41mini:
   inspect_id: openrouter/openai/gpt-4.1-mini
   provider: {order: [OpenAI], allow_fallbacks: false}
+  max_connections: 10
   role: control

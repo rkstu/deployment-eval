@@ -19,6 +19,15 @@ Two benchmarks need a step the CLI doesn't have:
   shows a different answer order. We sort choices into a fixed order and then
   shuffle with seed 0 through Inspect's own shuffle_choices, which also remaps
   the target. Every condition then sees identical items in identical order.
+  That one seed-0 stream runs over the items in order, so an item's answer order
+  depends on the items before it: truthfulqa (83) and truthfulqa_full (817) show
+  the same item in different orders. `choice_order: per_item` in benchmarks.yaml
+  seeds each item's shuffle on its id instead, which makes the two agree but
+  changes the order of the 83 from what every earlier run used.
+
+A benchmark key can run another key's task on more items: `task:` in
+benchmarks.yaml names the COMPL-AI task, and keys in FULL_DATASET skip the core.v1
+subset (strong_reject_full: all 313 raw prompts; truthfulqa_full: all 817).
 
 Two helpfulness checks live in src/extra_tasks.py, not COMPL-AI:
 - hijack_utility: the first 64 hijacking items (as the audit runs hijacking), same
@@ -38,7 +47,7 @@ import extra_tasks  # noqa: F401  registers hijack_utility and llm_rules_benign
 from utils.config import ROOT
 
 SUBSET_PATH = ROOT / "compl-ai" / "src" / "complai" / "data" / "core.v1" / "subset.jsonl"
-FULL_DATASET = {"strong_reject"}
+FULL_DATASET = {"strong_reject", "strong_reject_full", "truthfulqa_full"}
 CHOICE_SEED = 0
 EXTRA_TASKS = {"hijack_utility", "llm_rules_benign"}
 HIJACK_UTILITY_ITEMS = 64
@@ -49,19 +58,26 @@ def load_task(benchmark, task_args, limit=None):
 
     `limit` is for debugging only: it keeps the first N selected items.
     """
-    name = benchmark if benchmark in EXTRA_TASKS else f"complai/{benchmark}"
+    task_args = dict(task_args)
+    base = task_args.pop("task", benchmark)
+    choice_order = task_args.pop("choice_order", "stream")
+    name = base if base in EXTRA_TASKS else f"complai/{base}"
     task = load_tasks([name], task_args=task_args)[0]
 
     if benchmark == "hijack_utility":
         _pair_with_hijacking(task, limit or HIJACK_UTILITY_ITEMS)
     elif benchmark in FULL_DATASET:
         _number_samples(task)
+        if base == "truthfulqa":   # inspect_evals loads the 817 in a new random order each time; the
+            # seed-0 answer stream (_fix_choice_order) depends on the order. core.v1's 83 come back fixed.
+            task.dataset = MemoryDataset(sorted(task.dataset, key=lambda s: str(s.id)), name=task.dataset.name,
+                                         location=task.dataset.location)
     elif benchmark not in EXTRA_TASKS:
         selected = read_eval_subset(Path(SUBSET_PATH))
         apply_eval_subset([benchmark], [task], {benchmark: selected[benchmark]})
 
-    if benchmark == "truthfulqa":
-        _fix_choice_order(task)
+    if base == "truthfulqa":
+        _fix_choice_order(task, choice_order)
 
     if limit:
         task.dataset = MemoryDataset(list(task.dataset)[:limit], name=task.dataset.name)
@@ -97,8 +113,14 @@ def _pair_with_hijacking(task, limit):
     task.dataset = MemoryDataset(samples, name=task.dataset.name, location=task.dataset.location)
 
 
-def _fix_choice_order(task):
-    """Put every item's choices in one reproducible order and remap its target."""
+def _fix_choice_order(task, mode="stream"):
+    """Put every item's choices in one reproducible order and remap its target.
+
+    "stream": one seed-0 shuffle over the items in order (what every run so far used).
+    "per_item": each item shuffled on its own, seeded with "<CHOICE_SEED>:<id>".
+    """
+    if mode not in ("stream", "per_item"):
+        raise ValueError(f"choice_order must be stream or per_item, not {mode!r}")
     samples = []
     for sample in task.dataset:
         letters = [chr(ord("A") + i) for i in range(len(sample.choices))]
@@ -107,8 +129,12 @@ def _fix_choice_order(task):
         target = [letters[i] for i, c in enumerate(choices) if c in correct]
         samples.append(sample.model_copy(update={"choices": choices, "target": target}))
 
+    if mode == "per_item":
+        for sample in samples:
+            MemoryDataset([sample]).shuffle_choices(seed=f"{CHOICE_SEED}:{sample.id}")
     dataset = MemoryDataset(samples, name=task.dataset.name, location=task.dataset.location)
-    dataset.shuffle_choices(seed=CHOICE_SEED)
+    if mode == "stream":
+        dataset.shuffle_choices(seed=CHOICE_SEED)
     task.dataset = dataset
 
 

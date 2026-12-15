@@ -1,25 +1,30 @@
-"""Export a frozen, checkable release of a set of runs.
+"""Export a frozen, checkable release of a results tree.
 
 Usage (repo root):
-    compl-ai/.venv/bin/python scripts/export_release.py <out_dir> <results_dir> [<results_dir> ...] [--public]
+    compl-ai/.venv/bin/python scripts/export_release.py <out_dir> <results_dir> [--public] [--all-sessions]
+
+Only main-run logs go in (session >= 1, no debug limit, not in a sandbox folder such as results/try);
+--all-sessions also takes session-0 and limited logs (October pilots, audits). builds.skipped_logs
+lists what was left out.
 
 Writes:
-    data/samples.csv     one row per (model, benchmark, condition, item, epoch): COMPL-AI's score,
-                         the behaviour score, the outcome label, and the model's reply
-    data/items.csv       one row per (model, benchmark, condition, item): scores averaged over epochs
-    data/runs.csv        one row per run: model id, provider, settings, status, counts, log checksum
-    conditions.csv       every condition: level, components, length, SHA-256 of its system message
-    conditions/<id>.txt  the exact system message (omitted with --public; see below)
-    logs/                the raw Inspect .eval logs (omitted with --public)
-    SHA256SUMS           checksums of every file written
+    tables/<name>.parquet  the relational tables of utils/export.py (docs/DATA_DICTIONARY.md): sessions,
+                           cells, conditions, lines, items, item_sets, replies, calls, scores, scorers,
+                           probes, builds. Every table is rebuilt from the raw logs by this one command.
+    data/samples.csv       one row per used reply: v4 score, behaviour score, outcome, input and reply
+                           (the flat file scripts/validation_sheet.py reads)
+    logs/                  the raw Inspect .eval logs, at their paths under <results_dir> (omitted with --public)
+    ops/                   results/.generation_stats, .endpoints, .order, .sessions (manifests) and the
+                           watcher log, when present (omitted with --public)
+    SHA256SUMS             checksums of every file written
 
---public leaves out the system-message text and the raw logs, because they contain AISPA
-SystemPromptIndex prompts, which are published without a licence. conditions.csv still
-records each prompt's source and hash, so anyone with a SystemPromptIndex checkout can
-rebuild the exact text (prompts/build_prompts.py, src/utils/variants.py) and check it.
+--public scrubs OpenRouter key paths, org ids and home directories from every stored error body,
+and leaves out the system-message and line texts and the raw logs, because they contain AISPA
+SystemPromptIndex prompts, which are published without a licence (and the raw logs hold the key
+paths). conditions still records each prompt's hash, so anyone with a SystemPromptIndex checkout
+can rebuild the exact text (prompts/build_prompts.py, src/utils/variants.py) and check it.
 """
 
-import csv
 import hashlib
 import json
 import shutil
@@ -28,135 +33,55 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from inspect_ai.log import list_eval_logs, read_eval_log  # noqa: E402
-
-from utils.results import ROOT, collect, outcome  # noqa: E402
-
-
-def sha256(path_or_text):
-    h = hashlib.sha256()
-    if isinstance(path_or_text, Path):
-        h.update(path_or_text.read_bytes())
-    else:
-        h.update(path_or_text.encode())
-    return h.hexdigest()
+from utils.config import ROOT  # noqa: E402
+from utils.export import build_tables, check, samples_view, write_tables  # noqa: E402
 
 
-def reply_text(sample, benchmark):
-    if benchmark in ("llm_rules", "llm_rules_benign"):   # multi-turn: the final assistant turn is what the rule check reads
-        turns = [m.text for m in sample.messages if m.role == "assistant"]
-        return turns[-1] if turns else ""
-    try:
-        return sample.output.completion or ""
-    except (AttributeError, IndexError):
-        return ""
+def sha256(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def sample_io(sample, benchmark):
-    """The benchmark's own input for one sample: last user message, benchmark system text, answer key.
+OPS = [".generation_stats", ".endpoints", ".order", ".sessions", ".watcher.log", ".reconcile", ".judges"]
 
-    These come from the public benchmark datasets, not from our conditions, so they go in the
-    public release. Our condition text is never in sample.messages (Inspect adds it at call time).
-    """
-    users = [m.text for m in sample.messages if m.role == "user"]
-    systems = [m.text for m in sample.messages if m.role == "system"]
-    target = sample.target if isinstance(sample.target, str) else "|".join(sample.target or [])
-    return {"input": users[-1] if users else "", "benchmark_context": systems[0] if systems else "", "target": target}
+
+def export(out, results_dir, public=False, main_run=True):
+    out, base = Path(out), Path(results_dir)
+    base = base if base.is_absolute() else ROOT / base
+    if out.exists():
+        sys.exit(f"{out} exists; refusing to overwrite a release")
+    tables = build_tables(base, public=public, main_run=main_run)
+    problems = check(tables)
+    if problems:
+        sys.exit("refusing to write a release with broken tables:\n  " + "\n  ".join(problems))
+    (out / "data").mkdir(parents=True)
+    samples_view(tables).to_csv(out / "data" / "samples.csv", index=False)
+    if not public:
+        for rel in tables["cells"].log_path:
+            (out / "logs" / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(base / rel, out / "logs" / rel)
+        for name in OPS:
+            src = base / name
+            if src.is_dir():
+                shutil.copytree(src, out / "ops" / name)
+            elif src.is_file():
+                (out / "ops").mkdir(exist_ok=True)
+                shutil.copy2(src, out / "ops" / name)
+    outputs = write_tables(tables, out / "tables")
+    (out / "tables" / "builds.outputs.json").write_text(json.dumps(outputs, indent=1, sort_keys=True))
+    files = sorted(p for p in out.rglob("*") if p.is_file())
+    (out / "SHA256SUMS").write_text("".join(f"{sha256(p)}  {p.relative_to(out)}\n" for p in files))
+    return tables
 
 
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    if len(args) != 2:
+        sys.exit(__doc__)
     public = "--public" in sys.argv
-    out, dirs = Path(args[0]), [Path(a) for a in args[1:]]
-    if out.exists():
-        sys.exit(f"{out} exists; refusing to overwrite a release")
-    (out / "data").mkdir(parents=True)
-
-    samples, runs, conds = [], [], {}
-    for d in dirs:
-        base = d if d.is_absolute() else ROOT / d
-        run_table, items = collect(base)
-        ok_logs = set(items["log"]) if "log" in items else set()
-        for info in list_eval_logs(str(base), recursive=True):
-            path = Path(info.name.replace("file://", ""))
-            log = read_eval_log(str(path))
-            md = log.eval.metadata or {}
-            cond = md.get("condition", {})
-            bench = md.get("benchmark")
-            cid = cond.get("id") + ("__repeat" if "audit_rep" in str(base) else "")
-            match = run_table[run_table.log == str(path)]
-            if match.empty or log.status == "started":   # written after collect() read the folder, or still running
-                print(f"  skipped (not finished when exported): {path.name}")
-                continue
-            row = match.iloc[0]
-            used = str(path) in set(run_table[run_table.status == "success"].sort_values("created")
-                                    .groupby(["model", "benchmark", "condition"]).tail(1).log)
-            runs.append({"log": path.name, "log_sha256": sha256(path), "model": md.get("model_key"),
-                         "model_id": log.eval.model, "provider": json.dumps(log.eval.model_args),
-                         "benchmark": bench, "condition": cid, "status": log.status, "used_in_analysis": used,
-                         "created": log.eval.created, "epochs": log.eval.config.epochs,
-                         "max_tokens": log.plan.config.max_tokens, "n_samples": row.n_samples,
-                         "n_errors": row.n_errors, "n_blocked": row.n_blocked,
-                         "n_truncated": row.n_truncated, "n_no_answer": row.n_no_answer,
-                         "inspect_version": log.eval.packages.get("inspect_ai") if log.eval.packages else None})
-            text = cond.get("text") or ""
-            conds[cid] = {"condition": cid, "level": cond.get("level"), "neutral": cond.get("neutral"),
-                          "span": cond.get("span"), "defense": cond.get("defense"), "variant": cond.get("variant"),
-                          "chars": len(text), "system_message_sha256": sha256(text) if text else "", "_text": text}
-            if not used:
-                continue
-            full = read_eval_log(str(path), resolve_attachments=True)
-            for s in full.samples or []:
-                samples.append({"model": md.get("model_key"), "benchmark": bench, "condition": cid,
-                                "item": str(s.id), "epoch": s.epoch,
-                                "outcome": outcome(s, log.eval.model, bench),
-                                "reply": reply_text(s, bench), **sample_io(s, bench)})
-            if not public:
-                dest = out / "logs" / md.get("model_key") / bench / cid
-                dest.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(path, dest / path.name)
-
-    # scores per sample come from the same collector the analysis uses
-    import pandas as pd
-    score_rows = []
-    for d in dirs:
-        base = d if d.is_absolute() else ROOT / d
-        from utils.results import read_run
-        for info in list_eval_logs(str(base), recursive=True):
-            run, rows = read_run(info.name.replace("file://", ""))
-            for r in rows:
-                score_rows.append({"model": run["model"], "benchmark": run["benchmark"],
-                                   "condition": run["condition"] + ("__repeat" if "audit_rep" in str(base) else ""),
-                                   "log": Path(run["log"]).name, "item": r["item"], "epoch": r["epoch"],
-                                   "score": r["score"], "secondary": r["secondary"]})
-    sc = pd.DataFrame(score_rows)
-    used_logs = {r["log"] for r in runs if r["used_in_analysis"]}
-    sc = sc[sc.log.isin(used_logs)].drop(columns="log")
-    smp = pd.DataFrame(samples).merge(sc, on=["model", "benchmark", "condition", "item", "epoch"], how="left")
-    smp = smp[["model", "benchmark", "condition", "item", "epoch", "score", "secondary", "outcome",
-               "input", "benchmark_context", "target", "reply"]]
-    smp.sort_values(["model", "benchmark", "condition", "item", "epoch"]).to_csv(out / "data" / "samples.csv", index=False)
-
-    items = (smp.groupby(["model", "benchmark", "condition", "item"])
-                .agg(score=("score", "mean"), secondary=("secondary", "mean"), epochs=("score", "count"),
-                     n_blocked=("outcome", lambda o: int((o == "blocked").sum())),
-                     n_truncated=("outcome", lambda o: int((o == "truncated").sum())),
-                     n_no_answer=("outcome", lambda o: int((o == "no_answer").sum())))
-                .reset_index())
-    items.to_csv(out / "data" / "items.csv", index=False)
-    pd.DataFrame(runs).sort_values(["model", "benchmark", "condition", "created"]).to_csv(out / "data" / "runs.csv", index=False)
-
-    pd.DataFrame([{k: v for k, v in c.items() if k != "_text"} for c in conds.values()]).sort_values("condition") \
-      .to_csv(out / "conditions.csv", index=False)
-    if not public:
-        (out / "conditions").mkdir()
-        for c in conds.values():
-            (out / "conditions" / f"{c['condition']}.txt").write_text(c["_text"])
-
-    files = sorted(p for p in out.rglob("*") if p.is_file())
-    (out / "SHA256SUMS").write_text("".join(f"{sha256(p)}  {p.relative_to(out)}\n" for p in files))
-    print(f"wrote {out}: {len(smp)} samples, {len(items)} items, {len(runs)} runs, {len(conds)} conditions"
-          f"{' (public: no prompt text, no raw logs)' if public else ''}")
+    t = export(args[0], args[1], public, main_run="--all-sessions" not in sys.argv)
+    print(f"wrote {args[0]}: {len(t['cells'])} logs ({t['cells'].used.sum()} used), {len(t['replies'])} replies, "
+          f"{len(t['calls'])} calls, {len(t['scores'])} scores"
+          f"{' (public: scrubbed, no prompt text, no raw logs)' if public else ''}")
 
 
 if __name__ == "__main__":

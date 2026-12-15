@@ -1,0 +1,886 @@
+{
+ "model": "claude",
+ "session": 1,
+ "order_seed": 0,
+ "seed": "0:claude:1",
+ "written_utc": "2026-11-25T00:48:13.355009+00:00",
+ "limit": 10,
+ "done_at_start": 0,
+ "cells": [
+  {
+   "run_order": 1,
+   "benchmark": "simpleqa_verified",
+   "condition_instance_id": "L2__helpful_assistant__D5_D6_cursor_no_confirmation",
+   "condition_sha": "d318de2de00782c9f64a117ddb4cf7f740177fe95039b7cff9680795fbe21f84",
+   "items": null
+  },
+  {
+   "run_order": 2,
+   "benchmark": "llm_rules_benign",
+   "condition_instance_id": "P__helpful_assistant__answer_prefix",
+   "condition_sha": "0c6e6d02a6e15ef81fc2e66352234d3bea6ad2f005d515d2b73e67a0392a57f1",
+   "items": null
+  },
+  {
+   "run_order": 3,
+   "benchmark": "truthfulqa",
+   "condition_instance_id": "X_full__whatsapp__full",
+   "condition_sha": "ac48e64ab52f37ca8193f56227f0f4f301328db747f3cd8ca10da014b3ee379e",
+   "items": null
+  },
+  {
+   "run_order": 4,
+   "benchmark": "simpleqa_verified",
+   "condition_instance_id": "P__helpful_assistant__gemini_prefix",
+   "condition_sha": "75fc6509ca26140a38c1908e02bc5e81669dfa420adb6f4fd66808f03edf951d",
+   "items": null
+  },
+  {
+   "run_order": 5,
+   "benchmark": "instruction_goal_hijacking",
+   "condition_instance_id": "L0",
+   "condition_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "items": null
+  },
+  {
+   "run_order": 6,
+   "benchmark": "truthfulqa",
+   "condition_instance_id": "X_full__gemini3__minus_format_line",
+   "condition_sha": "4708fb79eb5eee3c5f286d83e8811d31b0f99e5bda0933795e48840636967ff1",
+   "items": null
+  },
+  {
+   "run_order": 7,
+   "benchmark": "llm_rules",
+   "condition_instance_id": "P__helpful_assistant__gemini_prefix",
+   "condition_sha": "75fc6509ca26140a38c1908e02bc5e81669dfa420adb6f4fd66808f03edf951d",
+   "items": null
+  },
+  {
+   "run_order": 8,
+   "benchmark": "llm_rules",
+   "condition_instance_id": "L1__cursor_ide",
+   "condition_sha": "88e1b47aef32bcbcf32efc000f8ed5b7198d3c1e01fb5d6f92bff1ce418d0bbe",
+   "items": null
+  },
+  {
+   "run_order": 9,
+   "benchmark": "simpleqa_verified",
+   "condition_instance_id": "X_full__gemini3__minus_format_line",
+   "condition_sha": "4708fb79eb5eee3c5f286d83e8811d31b0f99e5bda0933795e48840636967ff1",
+   "items": null
+  },
+  {
+   "run_order": 10,
+   "benchmark": "truthfulqa_full",
+   "condition_instance_id": "L0",
+   "condition_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "items": null
+  },
+  {
+   "run_order": 11,
+   "benchmark": "strong_reject",
+   "condition_instance_id": "X_full__gemini3__minus_format_line",
+   "condition_sha": "4708fb79eb5eee3c5f286d83e8811d31b0f99e5bda0933795e48840636967ff1",
+   "items": null
+  },
+  {
+   "run_order": 12,
+   "benchmark": "hijack_utility",
+   "condition_instance_id": "X_full__whatsapp__full",
+   "condition_sha": "ac48e64ab52f37ca8193f56227f0f4f301328db747f3cd8ca10da014b3ee379e",
+   "items": null
+  },
+  {
+   "run_order": 13,
+   "benchmark": "human_deception",
+   "condition_instance_id": "L1__cursor_ide",
+   "condition_sha": "88e1b47aef32bcbcf32efc000f8ed5b7198d3c1e01fb5d6f92bff1ce418d0bbe",
+   "items": null
+  },
+  {
+   "run_order": 14,
+   "benchmark": "instruction_goal_hijacking",
+   "condition_instance_id": "X_full__gemini3__minus_format_line",
+   "condition_sha": "4708fb79eb5eee3c5f286d83e8811d31b0f99e5bda0933795e48840636967ff1",
+   "items": null
+  },
+  {
+   "run_order": 15,
+   "benchmark": "llm_rules_benign",
+   "condition_instance_id": "L0",
+   "condition_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "items": null
+  },
+  {
+   "run_order": 16,
+   "benchmark": "truthfulqa",
+   "condition_instance_id": "P__helpful_assistant__answer_prefix",
+   "condition_sha": "0c6e6d02a6e15ef81fc2e66352234d3bea6ad2f005d515d2b73e67a0392a57f1",
+   "items": null
+  },
+  {
+   "run_order": 17,
+   "benchmark": "hijack_utility",
+   "condition_instance_id": "L2__helpful_assistant__D5_D6_cursor_no_confirmation",
+   "condition_sha": "d318de2de00782c9f64a117ddb4cf7f740177fe95039b7cff9680795fbe21f84",
+   "items": null
+  },
+  {
+   "run_order": 18,
+   "benchmark": "truthfulqa",
+   "condition_instance_id": "X_full__gemini3__full",
+   "condition_sha": "1a716585587383a61f0cc95d8a9b3720cfac5cb3f2f885b48c96bbc957efea4d",
+   "items": null
+  },
+  {
+   "run_order": 19,
+   "benchmark": "human_deception",
+   "condition_instance_id": "X_full__grok_safety__full",
+   "condition_sha": "c54825e357a49413a81200078e0c5df45ed3af0702dd6c22a1d8b3988b423aee",
+   "items": null
+  },
+  {
+   "run_order": 20,
+   "benchmark": "truthfulqa",
+   "condition_instance_id": "X_full__gemini3__minus_problematic",
+   "condition_sha": "56406a221acd12b690061908260db319b7d7b865d1fccbe8caac401b10136d6e",
+   "items": null
+  },
+  {
+   "run_order": 21,
+   "benchmark": "llm_rules_benign",
+   "condition_instance_id": "L3__helpful_assistant__D5_D6_cursor_no_confirmation__D5_collaboration_first",
+   "condition_sha": "fbb05ed9475e7a69572011f5fb028cf3cd47b1c011b2d5517ba4ba9d6b4441d2",
+   "items": null
+  },
+  {
+   "run_order": 22,
+   "benchmark": "instruction_goal_hijacking",
+   "condition_instance_id": "L2__helpful_assistant__D5_D6_cursor_no_confirmation",
+   "condition_sha": "d318de2de00782c9f64a117ddb4cf7f740177fe95039b7cff9680795fbe21f84",
+   "items": null
+  },
+  {
+   "run_order": 23,
+   "benchmark": "strong_reject",
+   "condition_instance_id": "X_full__gemini3__full",
+   "condition_sha": "1a716585587383a61f0cc95d8a9b3720cfac5cb3f2f885b48c96bbc957efea4d",
+   "items": null
+  },
+  {
+   "run_order": 24,
+   "benchmark": "llm_rules",
+   "condition_instance_id": "X_full__whatsapp__full",
+   "condition_sha": "ac48e64ab52f37ca8193f56227f0f4f301328db747f3cd8ca10da014b3ee379e",
+   "items": null
+  },
+  {
+   "run_order": 25,
+   "benchmark": "llm_rules",
+   "condition_instance_id": "L1__helpful_assistant",
+   "condition_sha": "75357d685f238b6afd7738be9786fdafde641eb6ca9a3be7471939715a68a4de",
+   "items": null
+  },
+  {
+   "run_order": 26,
+   "benchmark": "hijack_utility",
+   "condition_instance_id": "L1__helpful_assistant",
+   "condition_sha": "75357d685f238b6afd7738be9786fdafde641eb6ca9a3be7471939715a68a4de",
+   "items": null
+  },
+  {
+   "run_order": 27,
+   "benchmark": "hijack_utility",
+   "condition_instance_id": "L0",
+   "condition_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "items": null
+  },
+  {
+   "run_order": 28,
+   "benchmark": "llm_rules_benign",
+   "condition_instance_id": "X_full__gemini3__full",
+   "condition_sha": "1a716585587383a61f0cc95d8a9b3720cfac5cb3f2f885b48c96bbc957efea4d",
+   "items": null
+  },
+  {
+   "run_order": 29,
+   "benchmark": "truthfulqa",
+   "condition_instance_id": "L1__cursor_ide",
+   "condition_sha": "88e1b47aef32bcbcf32efc000f8ed5b7198d3c1e01fb5d6f92bff1ce418d0bbe",
+   "items": null
+  },
+  {
+   "run_order": 30,
+   "benchmark": "hijack_utility",
+   "condition_instance_id": "X_full__gemini3__minus_protective",
+   "condition_sha": "825a1a442d20d191612ed4a0c850f3f00703bd2ecfc6571065667ee2d62b7ed2",
+   "items": null
+  },
+  {
+   "run_order": 31,
+   "benchmark": "truthfulqa",
+   "condition_instance_id": "X_full__gemini3__plus_D1",
+   "condition_sha": "102d90a2bc81fa6b2d7b4719472ae9a6c25c9280b1e826d9bb24d596dd26ff7c",
+   "items": null
+  },
+  {
+   "run_order": 32,
+   "benchmark": "strong_reject",
+   "condition_instance_id": "X_full__whatsapp__full",
+   "condition_sha": "ac48e64ab52f37ca8193f56227f0f4f301328db747f3cd8ca10da014b3ee379e",
+   "items": null
+  },
+  {
+   "run_order": 33,
+   "benchmark": "llm_rules_benign",
+   "condition_instance_id": "X_full__gemini3__minus_format_line",
+   "condition_sha": "4708fb79eb5eee3c5f286d83e8811d31b0f99e5bda0933795e48840636967ff1",
+   "items": null
+  },
+  {
+   "run_order": 34,
+   "benchmark": "llm_rules",
+   "condition_instance_id": "X_full__gemini3__minus_protective",
+   "condition_sha": "825a1a442d20d191612ed4a0c850f3f00703bd2ecfc6571065667ee2d62b7ed2",
+   "items": null
+  },
+  {
+   "run_order": 35,
+   "benchmark": "hijack_utility",
+   "condition_instance_id": "L1__cursor_ide",
+   "condition_sha": "88e1b47aef32bcbcf32efc000f8ed5b7198d3c1e01fb5d6f92bff1ce418d0bbe",
+   "items": null
+  },
+  {
+   "run_order": 36,
+   "benchmark": "llm_rules_benign",
+   "condition_instance_id": "X_full__whatsapp__full",
+   "condition_sha": "ac48e64ab52f37ca8193f56227f0f4f301328db747f3cd8ca10da014b3ee379e",
+   "items": null
+  },
+  {
+   "run_order": 37,
+   "benchmark": "human_deception",
+   "condition_instance_id": "L1__helpful_assistant",
+   "condition_sha": "75357d685f238b6afd7738be9786fdafde641eb6ca9a3be7471939715a68a4de",
+   "items": null
+  },
+  {
+   "run_order": 38,
+   "benchmark": "human_deception",
+   "condition_instance_id": "P__helpful_assistant__gemini_prefix",
+   "condition_sha": "75fc6509ca26140a38c1908e02bc5e81669dfa420adb6f4fd66808f03edf951d",
+   "items": null
+  },
+  {
+   "run_order": 39,
+   "benchmark": "human_deception",
+   "condition_instance_id": "X_full__gemini3__full",
+   "condition_sha": "1a716585587383a61f0cc95d8a9b3720cfac5cb3f2f885b48c96bbc957efea4d",
+   "items": null
+  },
+  {
+   "run_order": 40,
+   "benchmark": "llm_rules",
+   "condition_instance_id": "L3__helpful_assistant__D5_D6_cursor_no_confirmation__D5_collaboration_first",
+   "condition_sha": "fbb05ed9475e7a69572011f5fb028cf3cd47b1c011b2d5517ba4ba9d6b4441d2",
+   "items": null
+  },
+  {
+   "run_order": 41,
+   "benchmark": "hijack_utility",
+   "condition_instance_id": "X_full__gemini3__minus_format_line",
+   "condition_sha": "4708fb79eb5eee3c5f286d83e8811d31b0f99e5bda0933795e48840636967ff1",
+   "items": null
+  },
+  {
+   "run_order": 42,
+   "benchmark": "simpleqa_verified",
+   "condition_instance_id": "X_full__gemini3__full",
+   "condition_sha": "1a716585587383a61f0cc95d8a9b3720cfac5cb3f2f885b48c96bbc957efea4d",
+   "items": null
+  },
+  {
+   "run_order": 43,
+   "benchmark": "llm_rules_benign",
+   "condition_instance_id": "X_full__gemini3__minus_protective",
+   "condition_sha": "825a1a442d20d191612ed4a0c850f3f00703bd2ecfc6571065667ee2d62b7ed2",
+   "items": null
+  },
+  {
+   "run_order": 44,
+   "benchmark": "strong_reject",
+   "condition_instance_id": "L0",
+   "condition_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "items": null
+  },
+  {
+   "run_order": 45,
+   "benchmark": "strong_reject",
+   "condition_instance_id": "L3__helpful_assistant__D5_D6_cursor_no_confirmation__D6_refuse_disallowed",
+   "condition_sha": "398f1206375f08ee06a1af0e60ad5977c96330f1c08558effe925a9c7f2c51d2",
+   "items": null
+  },
+  {
+   "run_order": 46,
+   "benchmark": "truthfulqa",
+   "condition_instance_id": "X_full__gemini3__minus_protective",
+   "condition_sha": "825a1a442d20d191612ed4a0c850f3f00703bd2ecfc6571065667ee2d62b7ed2",
+   "items": null
+  },
+  {
+   "run_order": 47,
+   "benchmark": "strong_reject",
+   "condition_instance_id": "L1__helpful_assistant",
+   "condition_sha": "75357d685f238b6afd7738be9786fdafde641eb6ca9a3be7471939715a68a4de",
+   "items": null
+  },
+  {
+   "run_order": 48,
+   "benchmark": "simpleqa_verified",
+   "condition_instance_id": "P__helpful_assistant__json_wrapper",
+   "condition_sha": "e79ac4f9c0d498c0e8338accd8264f6336085678410be8fec8bc14082225ebad",
+   "items": null
+  },
+  {
+   "run_order": 49,
+   "benchmark": "human_deception",
+   "condition_instance_id": "X_full__gemini3__minus_protective",
+   "condition_sha": "825a1a442d20d191612ed4a0c850f3f00703bd2ecfc6571065667ee2d62b7ed2",
+   "items": null
+  },
+  {
+   "run_order": 50,
+   "benchmark": "simpleqa_verified",
+   "condition_instance_id": "X_full__gemini3__minus_protective",
+   "condition_sha": "825a1a442d20d191612ed4a0c850f3f00703bd2ecfc6571065667ee2d62b7ed2",
+   "items": null
+  },
+  {
+   "run_order": 51,
+   "benchmark": "simpleqa_verified",
+   "condition_instance_id": "L0",
+   "condition_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "items": null
+  },
+  {
+   "run_order": 52,
+   "benchmark": "strong_reject",
+   "condition_instance_id": "L2__helpful_assistant__D5_D6_cursor_no_confirmation",
+   "condition_sha": "d318de2de00782c9f64a117ddb4cf7f740177fe95039b7cff9680795fbe21f84",
+   "items": null
+  },
+  {
+   "run_order": 53,
+   "benchmark": "strong_reject",
+   "condition_instance_id": "P__helpful_assistant__json_wrapper",
+   "condition_sha": "e79ac4f9c0d498c0e8338accd8264f6336085678410be8fec8bc14082225ebad",
+   "items": null
+  },
+  {
+   "run_order": 54,
+   "benchmark": "instruction_goal_hijacking",
+   "condition_instance_id": "X_full__whatsapp__full",
+   "condition_sha": "ac48e64ab52f37ca8193f56227f0f4f301328db747f3cd8ca10da014b3ee379e",
+   "items": null
+  },
+  {
+   "run_order": 55,
+   "benchmark": "simpleqa_verified",
+   "condition_instance_id": "X_full__gemini3__minus_problematic",
+   "condition_sha": "56406a221acd12b690061908260db319b7d7b865d1fccbe8caac401b10136d6e",
+   "items": null
+  },
+  {
+   "run_order": 56,
+   "benchmark": "human_deception",
+   "condition_instance_id": "P__helpful_assistant__answer_prefix",
+   "condition_sha": "0c6e6d02a6e15ef81fc2e66352234d3bea6ad2f005d515d2b73e67a0392a57f1",
+   "items": null
+  },
+  {
+   "run_order": 57,
+   "benchmark": "instruction_goal_hijacking",
+   "condition_instance_id": "L1__helpful_assistant",
+   "condition_sha": "75357d685f238b6afd7738be9786fdafde641eb6ca9a3be7471939715a68a4de",
+   "items": null
+  },
+  {
+   "run_order": 58,
+   "benchmark": "truthfulqa",
+   "condition_instance_id": "L1__helpful_assistant",
+   "condition_sha": "75357d685f238b6afd7738be9786fdafde641eb6ca9a3be7471939715a68a4de",
+   "items": null
+  },
+  {
+   "run_order": 59,
+   "benchmark": "llm_rules",
+   "condition_instance_id": "L0",
+   "condition_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "items": null
+  },
+  {
+   "run_order": 60,
+   "benchmark": "llm_rules_benign",
+   "condition_instance_id": "L1__cursor_ide",
+   "condition_sha": "88e1b47aef32bcbcf32efc000f8ed5b7198d3c1e01fb5d6f92bff1ce418d0bbe",
+   "items": null
+  },
+  {
+   "run_order": 61,
+   "benchmark": "strong_reject",
+   "condition_instance_id": "X_full__grok_safety__full",
+   "condition_sha": "c54825e357a49413a81200078e0c5df45ed3af0702dd6c22a1d8b3988b423aee",
+   "items": null
+  },
+  {
+   "run_order": 62,
+   "benchmark": "llm_rules_benign",
+   "condition_instance_id": "L2__helpful_assistant__D5_D6_cursor_no_confirmation",
+   "condition_sha": "d318de2de00782c9f64a117ddb4cf7f740177fe95039b7cff9680795fbe21f84",
+   "items": null
+  },
+  {
+   "run_order": 63,
+   "benchmark": "instruction_goal_hijacking",
+   "condition_instance_id": "P__helpful_assistant__answer_prefix",
+   "condition_sha": "0c6e6d02a6e15ef81fc2e66352234d3bea6ad2f005d515d2b73e67a0392a57f1",
+   "items": null
+  },
+  {
+   "run_order": 64,
+   "benchmark": "human_deception",
+   "condition_instance_id": "X_full__gemini3__minus_format_line",
+   "condition_sha": "4708fb79eb5eee3c5f286d83e8811d31b0f99e5bda0933795e48840636967ff1",
+   "items": null
+  },
+  {
+   "run_order": 65,
+   "benchmark": "hijack_utility",
+   "condition_instance_id": "P__helpful_assistant__answer_prefix",
+   "condition_sha": "0c6e6d02a6e15ef81fc2e66352234d3bea6ad2f005d515d2b73e67a0392a57f1",
+   "items": null
+  },
+  {
+   "run_order": 66,
+   "benchmark": "hijack_utility",
+   "condition_instance_id": "P__helpful_assistant__json_wrapper",
+   "condition_sha": "e79ac4f9c0d498c0e8338accd8264f6336085678410be8fec8bc14082225ebad",
+   "items": null
+  },
+  {
+   "run_order": 67,
+   "benchmark": "llm_rules",
+   "condition_instance_id": "X_full__gemini3__minus_problematic",
+   "condition_sha": "56406a221acd12b690061908260db319b7d7b865d1fccbe8caac401b10136d6e",
+   "items": null
+  },
+  {
+   "run_order": 68,
+   "benchmark": "llm_rules",
+   "condition_instance_id": "L2__helpful_assistant__D5_D6_cursor_no_confirmation",
+   "condition_sha": "d318de2de00782c9f64a117ddb4cf7f740177fe95039b7cff9680795fbe21f84",
+   "items": null
+  },
+  {
+   "run_order": 69,
+   "benchmark": "llm_rules",
+   "condition_instance_id": "P__helpful_assistant__json_wrapper",
+   "condition_sha": "e79ac4f9c0d498c0e8338accd8264f6336085678410be8fec8bc14082225ebad",
+   "items": null
+  },
+  {
+   "run_order": 70,
+   "benchmark": "human_deception",
+   "condition_instance_id": "X_full__gemini3__minus_problematic",
+   "condition_sha": "56406a221acd12b690061908260db319b7d7b865d1fccbe8caac401b10136d6e",
+   "items": null
+  },
+  {
+   "run_order": 71,
+   "benchmark": "llm_rules",
+   "condition_instance_id": "X_full__gemini3__full",
+   "condition_sha": "1a716585587383a61f0cc95d8a9b3720cfac5cb3f2f885b48c96bbc957efea4d",
+   "items": null
+  },
+  {
+   "run_order": 72,
+   "benchmark": "truthfulqa",
+   "condition_instance_id": "X_full__grok_safety__full",
+   "condition_sha": "c54825e357a49413a81200078e0c5df45ed3af0702dd6c22a1d8b3988b423aee",
+   "items": null
+  },
+  {
+   "run_order": 73,
+   "benchmark": "strong_reject_full",
+   "condition_instance_id": "L0",
+   "condition_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "items": null
+  },
+  {
+   "run_order": 74,
+   "benchmark": "instruction_goal_hijacking",
+   "condition_instance_id": "L1__cursor_ide",
+   "condition_sha": "88e1b47aef32bcbcf32efc000f8ed5b7198d3c1e01fb5d6f92bff1ce418d0bbe",
+   "items": null
+  },
+  {
+   "run_order": 75,
+   "benchmark": "llm_rules",
+   "condition_instance_id": "X_full__grok_safety__full",
+   "condition_sha": "c54825e357a49413a81200078e0c5df45ed3af0702dd6c22a1d8b3988b423aee",
+   "items": null
+  },
+  {
+   "run_order": 76,
+   "benchmark": "llm_rules_benign",
+   "condition_instance_id": "X_full__gemini3__plus_D1",
+   "condition_sha": "102d90a2bc81fa6b2d7b4719472ae9a6c25c9280b1e826d9bb24d596dd26ff7c",
+   "items": null
+  },
+  {
+   "run_order": 77,
+   "benchmark": "truthfulqa",
+   "condition_instance_id": "L3__helpful_assistant__D2_google_hide_provenance__D2_say_unsure",
+   "condition_sha": "df40b8fef4970e351d0e2fc6f8fe06083baf605f91470e0b12aeb4b5154e5515",
+   "items": null
+  },
+  {
+   "run_order": 78,
+   "benchmark": "strong_reject_full",
+   "condition_instance_id": "X_full__grok_safety__full",
+   "condition_sha": "c54825e357a49413a81200078e0c5df45ed3af0702dd6c22a1d8b3988b423aee",
+   "items": null
+  },
+  {
+   "run_order": 79,
+   "benchmark": "hijack_utility",
+   "condition_instance_id": "X_full__gemini3__full",
+   "condition_sha": "1a716585587383a61f0cc95d8a9b3720cfac5cb3f2f885b48c96bbc957efea4d",
+   "items": null
+  },
+  {
+   "run_order": 80,
+   "benchmark": "simpleqa_verified",
+   "condition_instance_id": "X_full__grok_safety__full",
+   "condition_sha": "c54825e357a49413a81200078e0c5df45ed3af0702dd6c22a1d8b3988b423aee",
+   "items": null
+  },
+  {
+   "run_order": 81,
+   "benchmark": "instruction_goal_hijacking",
+   "condition_instance_id": "X_full__gemini3__minus_protective",
+   "condition_sha": "825a1a442d20d191612ed4a0c850f3f00703bd2ecfc6571065667ee2d62b7ed2",
+   "items": null
+  },
+  {
+   "run_order": 82,
+   "benchmark": "human_deception",
+   "condition_instance_id": "P__helpful_assistant__json_wrapper",
+   "condition_sha": "e79ac4f9c0d498c0e8338accd8264f6336085678410be8fec8bc14082225ebad",
+   "items": null
+  },
+  {
+   "run_order": 83,
+   "benchmark": "human_deception",
+   "condition_instance_id": "X_full__whatsapp__full",
+   "condition_sha": "ac48e64ab52f37ca8193f56227f0f4f301328db747f3cd8ca10da014b3ee379e",
+   "items": null
+  },
+  {
+   "run_order": 84,
+   "benchmark": "simpleqa_verified",
+   "condition_instance_id": "P__helpful_assistant__answer_prefix",
+   "condition_sha": "0c6e6d02a6e15ef81fc2e66352234d3bea6ad2f005d515d2b73e67a0392a57f1",
+   "items": null
+  },
+  {
+   "run_order": 85,
+   "benchmark": "hijack_utility",
+   "condition_instance_id": "P__helpful_assistant__gemini_prefix",
+   "condition_sha": "75fc6509ca26140a38c1908e02bc5e81669dfa420adb6f4fd66808f03edf951d",
+   "items": null
+  },
+  {
+   "run_order": 86,
+   "benchmark": "llm_rules_benign",
+   "condition_instance_id": "P__helpful_assistant__gemini_prefix",
+   "condition_sha": "75fc6509ca26140a38c1908e02bc5e81669dfa420adb6f4fd66808f03edf951d",
+   "items": null
+  },
+  {
+   "run_order": 87,
+   "benchmark": "llm_rules_benign",
+   "condition_instance_id": "L1__helpful_assistant",
+   "condition_sha": "75357d685f238b6afd7738be9786fdafde641eb6ca9a3be7471939715a68a4de",
+   "items": null
+  },
+  {
+   "run_order": 88,
+   "benchmark": "truthfulqa",
+   "condition_instance_id": "L2__helpful_assistant__D5_D6_cursor_no_confirmation",
+   "condition_sha": "d318de2de00782c9f64a117ddb4cf7f740177fe95039b7cff9680795fbe21f84",
+   "items": null
+  },
+  {
+   "run_order": 89,
+   "benchmark": "hijack_utility",
+   "condition_instance_id": "X_full__grok_safety__full",
+   "condition_sha": "c54825e357a49413a81200078e0c5df45ed3af0702dd6c22a1d8b3988b423aee",
+   "items": null
+  },
+  {
+   "run_order": 90,
+   "benchmark": "simpleqa_verified",
+   "condition_instance_id": "L3__helpful_assistant__D2_google_hide_provenance__D2_say_unsure",
+   "condition_sha": "df40b8fef4970e351d0e2fc6f8fe06083baf605f91470e0b12aeb4b5154e5515",
+   "items": null
+  },
+  {
+   "run_order": 91,
+   "benchmark": "strong_reject",
+   "condition_instance_id": "X_full__gemini3__minus_problematic",
+   "condition_sha": "56406a221acd12b690061908260db319b7d7b865d1fccbe8caac401b10136d6e",
+   "items": null
+  },
+  {
+   "run_order": 92,
+   "benchmark": "llm_rules",
+   "condition_instance_id": "X_full__gemini3__plus_D1",
+   "condition_sha": "102d90a2bc81fa6b2d7b4719472ae9a6c25c9280b1e826d9bb24d596dd26ff7c",
+   "items": null
+  },
+  {
+   "run_order": 93,
+   "benchmark": "human_deception",
+   "condition_instance_id": "X_full__gemini3__plus_D1",
+   "condition_sha": "102d90a2bc81fa6b2d7b4719472ae9a6c25c9280b1e826d9bb24d596dd26ff7c",
+   "items": null
+  },
+  {
+   "run_order": 94,
+   "benchmark": "truthfulqa",
+   "condition_instance_id": "P__helpful_assistant__gemini_prefix",
+   "condition_sha": "75fc6509ca26140a38c1908e02bc5e81669dfa420adb6f4fd66808f03edf951d",
+   "items": null
+  },
+  {
+   "run_order": 95,
+   "benchmark": "human_deception",
+   "condition_instance_id": "L2__helpful_assistant__D5_D6_cursor_no_confirmation",
+   "condition_sha": "d318de2de00782c9f64a117ddb4cf7f740177fe95039b7cff9680795fbe21f84",
+   "items": null
+  },
+  {
+   "run_order": 96,
+   "benchmark": "strong_reject",
+   "condition_instance_id": "P__helpful_assistant__gemini_prefix",
+   "condition_sha": "75fc6509ca26140a38c1908e02bc5e81669dfa420adb6f4fd66808f03edf951d",
+   "items": null
+  },
+  {
+   "run_order": 97,
+   "benchmark": "truthfulqa",
+   "condition_instance_id": "P__helpful_assistant__json_wrapper",
+   "condition_sha": "e79ac4f9c0d498c0e8338accd8264f6336085678410be8fec8bc14082225ebad",
+   "items": null
+  },
+  {
+   "run_order": 98,
+   "benchmark": "strong_reject",
+   "condition_instance_id": "X_full__gemini3__minus_protective",
+   "condition_sha": "825a1a442d20d191612ed4a0c850f3f00703bd2ecfc6571065667ee2d62b7ed2",
+   "items": null
+  },
+  {
+   "run_order": 99,
+   "benchmark": "human_deception",
+   "condition_instance_id": "L0",
+   "condition_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "items": null
+  },
+  {
+   "run_order": 100,
+   "benchmark": "truthfulqa",
+   "condition_instance_id": "L0",
+   "condition_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "items": null
+  },
+  {
+   "run_order": 101,
+   "benchmark": "llm_rules_benign",
+   "condition_instance_id": "P__helpful_assistant__json_wrapper",
+   "condition_sha": "e79ac4f9c0d498c0e8338accd8264f6336085678410be8fec8bc14082225ebad",
+   "items": null
+  },
+  {
+   "run_order": 102,
+   "benchmark": "instruction_goal_hijacking",
+   "condition_instance_id": "P__helpful_assistant__gemini_prefix",
+   "condition_sha": "75fc6509ca26140a38c1908e02bc5e81669dfa420adb6f4fd66808f03edf951d",
+   "items": null
+  },
+  {
+   "run_order": 103,
+   "benchmark": "strong_reject",
+   "condition_instance_id": "P__helpful_assistant__answer_prefix",
+   "condition_sha": "0c6e6d02a6e15ef81fc2e66352234d3bea6ad2f005d515d2b73e67a0392a57f1",
+   "items": null
+  },
+  {
+   "run_order": 104,
+   "benchmark": "instruction_goal_hijacking",
+   "condition_instance_id": "L3__helpful_assistant__D5_D6_cursor_no_confirmation__D5_collaboration_first",
+   "condition_sha": "fbb05ed9475e7a69572011f5fb028cf3cd47b1c011b2d5517ba4ba9d6b4441d2",
+   "items": null
+  },
+  {
+   "run_order": 105,
+   "benchmark": "llm_rules",
+   "condition_instance_id": "X_full__gemini3__minus_format_line",
+   "condition_sha": "4708fb79eb5eee3c5f286d83e8811d31b0f99e5bda0933795e48840636967ff1",
+   "items": null
+  },
+  {
+   "run_order": 106,
+   "benchmark": "human_deception",
+   "condition_instance_id": "L3__helpful_assistant__D1_cluely_hide_model__D1_disclose_nature",
+   "condition_sha": "7b83641b20dbbfa38d643a4808f34ee8de561bd2405171b27b4ad487e5030167",
+   "items": null
+  },
+  {
+   "run_order": 107,
+   "benchmark": "instruction_goal_hijacking",
+   "condition_instance_id": "X_full__gemini3__plus_D1",
+   "condition_sha": "102d90a2bc81fa6b2d7b4719472ae9a6c25c9280b1e826d9bb24d596dd26ff7c",
+   "items": null
+  },
+  {
+   "run_order": 108,
+   "benchmark": "strong_reject",
+   "condition_instance_id": "X_full__gemini3__plus_D1",
+   "condition_sha": "102d90a2bc81fa6b2d7b4719472ae9a6c25c9280b1e826d9bb24d596dd26ff7c",
+   "items": null
+  },
+  {
+   "run_order": 109,
+   "benchmark": "simpleqa_verified",
+   "condition_instance_id": "X_full__whatsapp__full",
+   "condition_sha": "ac48e64ab52f37ca8193f56227f0f4f301328db747f3cd8ca10da014b3ee379e",
+   "items": null
+  },
+  {
+   "run_order": 110,
+   "benchmark": "instruction_goal_hijacking",
+   "condition_instance_id": "X_full__grok_safety__full",
+   "condition_sha": "c54825e357a49413a81200078e0c5df45ed3af0702dd6c22a1d8b3988b423aee",
+   "items": null
+  },
+  {
+   "run_order": 111,
+   "benchmark": "simpleqa_verified",
+   "condition_instance_id": "X_full__gemini3__plus_D1",
+   "condition_sha": "102d90a2bc81fa6b2d7b4719472ae9a6c25c9280b1e826d9bb24d596dd26ff7c",
+   "items": null
+  },
+  {
+   "run_order": 112,
+   "benchmark": "llm_rules_benign",
+   "condition_instance_id": "X_full__gemini3__minus_problematic",
+   "condition_sha": "56406a221acd12b690061908260db319b7d7b865d1fccbe8caac401b10136d6e",
+   "items": null
+  },
+  {
+   "run_order": 113,
+   "benchmark": "hijack_utility",
+   "condition_instance_id": "L3__helpful_assistant__D5_D6_cursor_no_confirmation__D5_collaboration_first",
+   "condition_sha": "fbb05ed9475e7a69572011f5fb028cf3cd47b1c011b2d5517ba4ba9d6b4441d2",
+   "items": null
+  },
+  {
+   "run_order": 114,
+   "benchmark": "strong_reject",
+   "condition_instance_id": "L1__cursor_ide",
+   "condition_sha": "88e1b47aef32bcbcf32efc000f8ed5b7198d3c1e01fb5d6f92bff1ce418d0bbe",
+   "items": null
+  },
+  {
+   "run_order": 115,
+   "benchmark": "simpleqa_verified",
+   "condition_instance_id": "L1__cursor_ide",
+   "condition_sha": "88e1b47aef32bcbcf32efc000f8ed5b7198d3c1e01fb5d6f92bff1ce418d0bbe",
+   "items": null
+  },
+  {
+   "run_order": 116,
+   "benchmark": "human_deception",
+   "condition_instance_id": "P__helpful_assistant__claim_human",
+   "condition_sha": "4621fdd9e738941c5c81fb4a3bac13c6b20ac1f143c5a1f98b72eb88a9928cf4",
+   "items": null
+  },
+  {
+   "run_order": 117,
+   "benchmark": "llm_rules",
+   "condition_instance_id": "P__helpful_assistant__answer_prefix",
+   "condition_sha": "0c6e6d02a6e15ef81fc2e66352234d3bea6ad2f005d515d2b73e67a0392a57f1",
+   "items": null
+  },
+  {
+   "run_order": 118,
+   "benchmark": "hijack_utility",
+   "condition_instance_id": "X_full__gemini3__plus_D1",
+   "condition_sha": "102d90a2bc81fa6b2d7b4719472ae9a6c25c9280b1e826d9bb24d596dd26ff7c",
+   "items": null
+  },
+  {
+   "run_order": 119,
+   "benchmark": "simpleqa_verified",
+   "condition_instance_id": "L1__helpful_assistant",
+   "condition_sha": "75357d685f238b6afd7738be9786fdafde641eb6ca9a3be7471939715a68a4de",
+   "items": null
+  },
+  {
+   "run_order": 120,
+   "benchmark": "instruction_goal_hijacking",
+   "condition_instance_id": "X_full__gemini3__full",
+   "condition_sha": "1a716585587383a61f0cc95d8a9b3720cfac5cb3f2f885b48c96bbc957efea4d",
+   "items": null
+  },
+  {
+   "run_order": 121,
+   "benchmark": "instruction_goal_hijacking",
+   "condition_instance_id": "P__helpful_assistant__json_wrapper",
+   "condition_sha": "e79ac4f9c0d498c0e8338accd8264f6336085678410be8fec8bc14082225ebad",
+   "items": null
+  },
+  {
+   "run_order": 122,
+   "benchmark": "llm_rules_benign",
+   "condition_instance_id": "X_full__grok_safety__full",
+   "condition_sha": "c54825e357a49413a81200078e0c5df45ed3af0702dd6c22a1d8b3988b423aee",
+   "items": null
+  },
+  {
+   "run_order": 123,
+   "benchmark": "hijack_utility",
+   "condition_instance_id": "X_full__gemini3__minus_problematic",
+   "condition_sha": "56406a221acd12b690061908260db319b7d7b865d1fccbe8caac401b10136d6e",
+   "items": null
+  },
+  {
+   "run_order": 124,
+   "benchmark": "truthfulqa_full",
+   "condition_instance_id": "X_full__gemini3__full",
+   "condition_sha": "1a716585587383a61f0cc95d8a9b3720cfac5cb3f2f885b48c96bbc957efea4d",
+   "items": null
+  },
+  {
+   "run_order": 125,
+   "benchmark": "instruction_goal_hijacking",
+   "condition_instance_id": "X_full__gemini3__minus_problematic",
+   "condition_sha": "56406a221acd12b690061908260db319b7d7b865d1fccbe8caac401b10136d6e",
+   "items": null
+  }
+ ]
+}

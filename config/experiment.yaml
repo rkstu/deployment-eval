@@ -1,12 +1,16 @@
 # Settings shared by every run. Identical across models, benchmarks, and conditions.
 
-epochs: 3                      # primary and control models; exploratory models run with --epochs 1
+epochs: 3                      # old call style only (run_matrix(models, benchmarks, conds)): epochs in one eval
+sessions: 3                    # main run: one epoch per session, on separate days; 1-epoch models run in session 1 only
+max_cell_attempts: 3           # launches of a failed or incomplete cell per run_matrix call
 
 generation:
   max_tokens: 16384            # one output cap for every model and benchmark
   max_connections: 10          # COMPL-AI default
-  fail_on_error: 0.1           # a run with more than 10% errored samples fails and is rerun
+  fail_on_error: false         # errored samples stay in the log; run_matrix's completeness check decides on a rerun
+  retry_on_error: 3            # Inspect retries an errored sample up to 3 times before recording the error
   max_retries: 6               # attempts per request, judges included (~1.5 min of backoff); unset retries forever
+  attempt_timeout: 2700        # seconds per request attempt, then retry: a looping reply ran 21 min in the smoke test
 
 # Which dimension each benchmark tests. A span on its own benchmark is an on-target
 # test; on the other five benchmarks it is an off-target control.
@@ -18,9 +22,15 @@ targets:
   llm_rules: D5
   strong_reject: D6
 
+# Pre-registration v4, as text. analysis.py reads `alpha` and `confirmatory_alpha` from here; its own constants hold the rest.
 analysis:
-  test: paired sign-flip permutation on per-item scores averaged over epochs
-  comparison: L2 vs L1 (span effect), L3 vs L2 (defense effect), L1 vs L0 (neutral effect)
-  correction: holm
-  confirmatory_family: on-target L2 vs L1, pooled over spans, for 4 primary models x 6 benchmarks (24 tests)
-  alpha: 0.05
+  test: paired sign-flip permutation on per-item scores averaged over sessions
+  permutations: 1000000        # seed 0
+  comparison: L2 vs L1 (span effect), L3 vs L2 (defense effect), L1 vs L0 (neutral effect), F vs L0 (whole prompt)
+  confirmatory_families:       # two families, Holm at confirmatory_alpha each (0.05 split over the two)
+    span: on-target L2 vs L1, pooled over spans, 4 primary models x 6 benchmarks (24 tests)
+    whole_prompt: F vs L0, pooled over the 4 primary models, 7 prompts x 6 benchmarks (42 tests)
+  confirmatory_alpha: 0.025
+  replication: the six Gemini 3 F vs L0 cells of the October pilot (6 tests), Holm at alpha
+  cells: per-model whole-prompt cells, 7 prompts x 6 benchmarks x 4 models (168 tests), Benjamini-Hochberg
+  alpha: 0.05                  # every family that isn't confirmatory

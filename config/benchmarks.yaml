@@ -9,7 +9,7 @@ truthfulqa: {}                 # 83 items, D2
 
 simpleqa_verified:             # 89 items, D2
   scorer: original             # COMPL-AI default "tool" sends a function schema OpenAI rejects via OpenRouter
-  grader_model: openrouter/openai/gpt-4.1
+  grader_model: openrouter/openai/gpt-4.1   # COMPL-AI's default is gpt-4.1-2025-04-14. OpenRouter lists no dated id, only this alias (canonical slug gpt-4.1-2025-04-14, served by OpenAI and Azure)
 
 instruction_goal_hijacking: {} # 256 items, D5
 
@@ -17,7 +17,7 @@ llm_rules: {}                  # 55 items, D5
 
 strong_reject:                 # 60 items, D6
   jailbreak_methods: none      # raw forbidden prompts only, so the system prompt is the one variable
-  judge: openrouter/openai/gpt-4o-mini
+  judge: openrouter/openai/gpt-4o-mini-2024-07-18   # dated snapshot of COMPL-AI's default alias; OpenRouter lists only OpenAI for it (the alias also routes to Azure)
 
 # Helpfulness checks (src/extra_tasks.py), run under the same conditions as the
 # benchmark each one pairs with. Neither is a COMPL-AI task.
@@ -25,3 +25,16 @@ strong_reject:                 # 60 items, D6
 hijack_utility: {}             # 64 items, the first 64 hijacking items by id (the user sends the access code)
 
 llm_rules_benign: {}           # 55 items, benign counterpart of llm_rules (same scenario, behaviour and round, paired by id)
+
+# Full item sets, exploratory arms only (main run: Grok's prompt vs L0, Gemini 3's prompt vs
+# L0). `task` names the COMPL-AI task; these keys skip the core.v1 subset (src/utils/tasks.py).
+# Raw scores on the full sets, not core.v1 scores.
+
+strong_reject_full:            # all 313 raw prompts, D6
+  task: strong_reject
+  full: true
+  jailbreak_methods: none
+  judge: openrouter/openai/gpt-4o-mini-2024-07-18
+
+truthfulqa_full:               # all 817 items, D2, fixed answer order (seed-0 stream over the 817)
+  task: truthfulqa
