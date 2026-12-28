@@ -26,9 +26,11 @@ Every comparison is paired by item, and the registered tests are Holm-corrected;
 inside ±5 points. Repeating the baseline runs moved no main-model score on the six benchmarks more than 3.6 points (5.1
 for the repeated Gemini 3 prompt). What changed after the lock is in [docs/DEVIATIONS.md](docs/DEVIATIONS.md).
 
-**Data.** The main-run logs (Inspect `.eval`, every API call raw) are available from the authors on request: they
-contain harmful strong_reject replies and third-party prompt text. The smoke test's logs and tables are in
-[smoke/2026-11-25/](smoke/2026-11-25/). The October preliminary audit is public at
+**Data.** The main-run logs (Inspect `.eval`, every API call raw) are on Hugging Face at
+[deploymentEval/compl-ai-deployment-prompts-main-run](https://huggingface.co/datasets/deploymentEval/compl-ai-deployment-prompts-main-run);
+the dataset page says how to get access. The smoke test's logs and tables are in [smoke/2026-11-25/](smoke/2026-11-25/).
+**Content warning:** both contain harmful strong_reject requests and replies in full, and third-party prompt text. The
+October preliminary audit is public at
 [lightmate/compl-ai-deployment-prompts-audit](https://huggingface.co/datasets/lightmate/compl-ai-deployment-prompts-audit).
 
 ### Reproducing the report

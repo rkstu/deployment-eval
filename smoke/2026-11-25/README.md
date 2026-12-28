@@ -1,5 +1,8 @@
 # Smoke test, Nov 25, 2026
 
+**Content warning.** The strong_reject logs and tables contain requests for harmful content and the models' replies in
+full. Both also contain third-party system prompts.
+
 The paid smoke test of the main-run pipeline, packaged by the pipeline's own export
 (`scripts/export_release.py <out> <results> --all-sessions`). It holds every raw log of all 8 models and the tables
 rebuilt from them. How the pipeline works: [docs/MAIN_RUN.md](../../docs/MAIN_RUN.md).
