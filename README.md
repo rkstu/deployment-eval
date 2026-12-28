@@ -73,11 +73,23 @@ a second judge, a new slice, human labels) then needs no new calls to the models
 | `scripts/ops/` | Runner, watcher, status, backup, generation stats, endpoint snapshots, tmux launcher, mock end-to-end |
 | `config/*.yaml` | Models (provider pins; Kimi gated, not run), benchmarks (incl. the full-item sets), run settings |
 | `prompts/plants/`, `prompts/aispa/raw/Meta__…WhatsApp…` | Planted controls and the WhatsApp prompt |
-| `tests/` | 228 tests (`compl-ai/.venv/bin/python -m pytest tests`) |
+| `tests/` | The test suite; it runs in COMPL-AI's environment (commands below) |
 
-**How it was checked:** 187 tests at the lock (228 now); a $0 mock end-to-end run of three sessions (`scripts/ops/e2e_mock.py`, 41 of 41
+**How it was checked:** 187 tests at the lock, more since; a $0 mock end-to-end run of three sessions (`scripts/ops/e2e_mock.py`, 41 of 41
 steps pass); five plan reviews and an adversarial code review; and a paid 948-cell smoke test on all 8 models, with
 results in [docs/MAIN_RUN.md](docs/MAIN_RUN.md).
+
+To run the tests after [Setup](#setup), first load every dataset once (about 56 MB; no model is called and the key is a
+placeholder), because the tests run offline:
+
+```bash
+OPENROUTER_API_KEY=dummy compl-ai/.venv/bin/python -c "import sys; sys.path.insert(0, 'src')
+from utils.config import load_benchmarks; from utils.tasks import load_task
+[load_task(k, v or {}) for k, v in load_benchmarks().items()]"
+compl-ai/.venv/bin/python -m pytest tests
+```
+
+A few tests skip unless you have the October audit's raw logs, which aren't public.
 
 ## Background
 
@@ -134,8 +146,8 @@ Two environments, the usual pattern for a project that wraps an eval suite:
 
 | Environment | Holds | Built by |
 |---|---|---|
-| COMPL-AI's | COMPL-AI, Inspect and their locked dependencies (torch included). Every evaluation runs here | `uv sync` in `compl-ai/`, from COMPL-AI's lock file, into `compl-ai/.venv` |
-| yours (notebook kernel, conda env, venv, plain Python) | the light packages in `requirements.txt`, to build conditions, read logs, run tests and plot | `pip install -r requirements.txt` |
+| COMPL-AI's | COMPL-AI, Inspect and their locked dependencies (torch included). Every evaluation and test runs here | `uv sync` in `compl-ai/`, from COMPL-AI's lock file, into `compl-ai/.venv` |
+| yours (notebook kernel, conda env, venv, plain Python) | the light packages in `requirements.txt`, to build conditions, read logs and plot | `pip install -r requirements.txt` |
 
 `run_matrix` calls `compl-ai/.venv/bin/python src/run_eval.py` for every cell, so what is installed in your environment never changes what COMPL-AI runs. The notebooks do both steps in their setup cell.
 
