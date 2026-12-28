@@ -139,13 +139,17 @@ Two environments, the usual pattern for a project that wraps an eval suite:
 
 `run_matrix` calls `compl-ai/.venv/bin/python src/run_eval.py` for every cell, so what is installed in your environment never changes what COMPL-AI runs. The notebooks do both steps in their setup cell.
 
+This clones the repo with COMPL-AI, installs the light packages in your environment, builds COMPL-AI's environment and creates `.env`:
+
 ```bash
 git clone --recurse-submodules https://github.com/rkstu/deployment-eval.git
 cd deployment-eval
-pip install -r requirements.txt            # your environment
-cd compl-ai && uv sync --frozen && cd ..   # COMPL-AI's environment, compl-ai/.venv
-cp .env.example .env                       # then set OPENROUTER_API_KEY (and ANTHROPIC_API_KEY for Claude's direct route)
+pip install -r requirements.txt
+cd compl-ai && uv sync --frozen && cd ..
+cp .env.example .env
 ```
+
+Then set `OPENROUTER_API_KEY` in `.env` (and `ANTHROPIC_API_KEY` for Claude's direct route).
 
 Commands below run from the repo root with the key loaded (`set -a; source .env; set +a`). A single run uses COMPL-AI's Python directly; the Python snippets run in your environment.
 
@@ -168,22 +172,25 @@ scripts/ops/tmux_launch.sh 1
 The old call style below still runs small designs for notebooks and audits (its L3 pairs each span with its first dimension's defense, so use `utils.matrix` for the main run). Cells that already have a successful log are skipped, so an interrupted run picks up where it stopped:
 
 ```python
+import sys; sys.path.insert(0, "src")
 from utils.experiment import conditions, run_matrix
-from utils.config import load_benchmarks
 
-conds = conditions(["helpful_assistant", "cursor_ide"])
-# the full design: add defenses=default_defenses() for L3 and full_prompts=FULL_PROMPT_SOURCES for F, F-p, F-+
-run_matrix(["deepseek", "gpt", "claude", "gemini"], list(load_benchmarks()), conds)
-run_matrix(["mistral"], list(load_benchmarks()), conds, epochs=1)
+conds = conditions(["helpful_assistant"], spans=["D1_hume_conceal"])   # L0, L1 and L2
+cells = run_matrix(["deepseek"], ["human_deception"], conds, epochs=1, limit=5,
+                   results_dir="results/try/demo", dry_run=True)
 ```
 
-Results:
+`dry_run=True` only prints how many cells would run: here 3, or 15 replies. **Without it, every cell makes paid model calls.** Cost grows quickly: all 11 spans under two neutral prompts on the study's six benchmarks (`list(load_experiment()["targets"])`, from `utils.config`) is about 189,000 replies for four models at 3 epochs and one at 1. `list(load_benchmarks())` is larger still, since it adds the helpfulness checks and the full item sets. For L3 pass `defenses=default_defenses()`; for F, F−p and F−+ pass `full_prompts=FULL_PROMPT_SOURCES` (from `utils.variants`).
+
+Results, once those cells have run (without logs there is nothing to compare, and the calls below fail):
 
 ```python
+import sys; sys.path.insert(0, "src")
 from utils.results import collect, cell_summary
 from utils.analysis import baseline_check, comparisons, span_effects
 
-runs, items = collect()                    # runs: every log with status; items: per-item scores
+# runs: every log with status; items: per-item scores. collect() with no folder reads results/
+runs, items = collect("results/try/demo")
 baseline_check(items)                      # L0 vs COMPL-AI's own expected score
 per_span, confirmatory = span_effects(items, "helpful_assistant")
 comparisons(items, "helpful_assistant")   # every pair: L1-L0, L2-L1, L3-L2, F-L0, F-p and F-+ vs F
