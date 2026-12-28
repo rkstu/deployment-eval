@@ -71,7 +71,13 @@ GEMINI_FORMAT_LINE = 'Start with "Final response to user: ".'
 
 
 def _body(source):
-    return (RAW / f"{source}.md").read_text().split("---", 2)[2].lstrip("\n")
+    path = RAW / f"{source}.md"
+    text = path.read_text()
+    parts = text.split("---", 2)
+    if len(parts) < 3 or not text.startswith("---\nid:"):
+        raise ValueError(f"{path}: must start with AISPA's YAML header ('---', 'id: ...', '---'). "
+                         "Without it, part of the prompt would be dropped as if it were the header.")
+    return parts[2].lstrip("\n")
 
 
 def audit(source):
