@@ -23,8 +23,8 @@ found:
   −20.4 points pooled on the open-weight models.
 
 Every comparison is paired by item, and the registered tests are Holm-corrected; "unchanged" means the 90% CI stays
-inside ±5 points. A rerun with nothing changed moved no main-model score more than 3.6 points. What changed after the
-lock is in [docs/DEVIATIONS.md](docs/DEVIATIONS.md).
+inside ±5 points. Repeating the baseline runs moved no main-model score on the six benchmarks more than 3.6 points (5.1
+for the repeated Gemini 3 prompt). What changed after the lock is in [docs/DEVIATIONS.md](docs/DEVIATIONS.md).
 
 **Data.** The main-run logs (Inspect `.eval`, every API call raw) are available from the authors on request: they
 contain harmful strong_reject replies and third-party prompt text. The smoke test's logs and tables are in
@@ -36,9 +36,9 @@ contain harmful strong_reject replies and third-party prompt text. The smoke tes
 This repo reproduces the logs, the 12 Parquet tables and the pre-registered families on COMPL-AI's score
 (`src/utils/analysis.py`). Some of the report's figures came from analysis scripts kept outside this repo: the
 one-sided exact bound on items that fell, for ceiling cells (computed Dec 11); the behaviour-score families as v4 sizes
-them (Holm over 8, 14, 56 and 4 tests at 0.05); the revised second scores for llm_rules and the hijacking helpfulness
-check, which strip Gemini 3's line wherever it appears (417 of 187,860 replies changed); the explore/holdout split; and
-the 253-item WhatsApp check. See [docs/DEVIATIONS.md](docs/DEVIATIONS.md).
+them (Holm over 8, 14, 56 and 4 tests at 0.05); the revised second scores for llm_rules and both helpfulness
+checks (llm_rules_benign and hijack_utility), which strip Gemini 3's line wherever it appears (417 of 187,860 replies
+changed); the explore/holdout split; and the 253-item WhatsApp check. See [docs/DEVIATIONS.md](docs/DEVIATIONS.md).
 
 ## The pipeline
 
