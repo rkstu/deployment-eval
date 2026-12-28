@@ -226,9 +226,13 @@ was built by `scripts/export_release.py` at the audit's own commit (recorded in 
 the current exporter no longer writes `data/items.csv`. Anyone can check it without this repo:
 
 ```bash
+pip install huggingface_hub numpy pandas
 python -c "from huggingface_hub import snapshot_download; snapshot_download('lightmate/compl-ai-deployment-prompts-audit', repo_type='dataset', local_dir='audit')"
-cd audit && shasum -a 256 -c SHA256SUMS && python provenance/scripts/reproduce.py .
+cd audit && shasum -a 256 -c SHA256SUMS && python provenance/scripts/reproduce.py . && shasum -a 256 -c SHA256SUMS
 ```
+
+`reproduce.py` rewrites `analysis/comparisons.csv`, so the second checksum run compares the recomputed table with the
+published one: every line should say `OK`.
 
 The current exporter freezes main-run logs into the 12 tables, a flat `data/samples.csv` and checksums
 (`--all-sessions` also takes session-0 and limited logs; `--public` leaves out prompt texts and raw logs):
