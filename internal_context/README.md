@@ -1,6 +1,6 @@
 # internal_context
 
-Material for writing about the project, not for running it. Nothing in the pipeline (`src/`, `scripts/`, `config/`, `prompts/`) imports anything from here, and this folder is left out when the code is made public.
+Material for writing about the project, not for running it. Nothing in the pipeline (`src/`, `scripts/`, `config/`, `prompts/`) imports anything from here.
 
 | Folder | What it holds |
 |---|---|

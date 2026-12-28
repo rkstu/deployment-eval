@@ -281,7 +281,7 @@ deployment-eval/
 ├── results/               .eval logs, one folder per model/benchmark/condition (gitignored)
 ├── release/               frozen releases built by scripts/export_release.py (gitignored)
 ├── archive/               logs from the earlier whole-prompt design (gitignored, see archive/README.md)
-└── internal_context/      reports and paper drafts; not part of the public code
+└── internal_context/      reports and paper drafts; not needed to run the code
 ```
 
 ## References
