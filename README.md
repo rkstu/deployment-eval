@@ -275,4 +275,11 @@ deployment-eval/
 
 ## License
 
-Code: Apache 2.0 ([LICENSE](LICENSE)). The released data is CC BY 4.0. The AISPA prompts under `prompts/aispa/` come from SystemPromptIndex and are not covered by either: SystemPromptIndex states that its audits are free to use with attribution, and that prompt text belongs to whoever wrote it and is reproduced for research.
+Code: Apache 2.0 ([LICENSE](LICENSE)). In the released data, what we produced is CC BY 4.0, including the run metadata, the scores and labels we computed, the condition metadata and the file layout. Neither licence covers third-party material, wherever it appears in this repo, `smoke/` included:
+
+- **Product prompts and AISPA's audits** come from SystemPromptIndex. It states that its audits are free to use with attribution, and that prompt text belongs to whoever wrote it and is reproduced for research.
+- **Benchmark items, answer keys and scorer prompts** come from COMPL-AI, the benchmarks it wraps and the Inspect packages it uses, which state their own licences; two of the datasets state none.
+
+Model replies, the judges' included, were generated through the providers' APIs. The October audit release states its own terms on its [dataset card](https://huggingface.co/datasets/lightmate/compl-ai-deployment-prompts-audit).
+
+Sources, versions and licences as stated: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
