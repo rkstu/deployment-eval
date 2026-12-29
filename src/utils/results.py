@@ -20,7 +20,8 @@ Scores on each reply (v4 section 4, utils/outcomes.py):
                  fails (a format break, no parsable answer) keeps COMPL-AI's 0.
   score_complai  COMPL-AI's score as it was logged, for v4's "scored as COMPL-AI scored them" rerun.
   secondary      the behaviour score (utils/rescore.py; truthfulqa: COMPL-AI's score on replies with
-                 a parsable answer). None wherever `score` is None and for truncated replies.
+                 an answer, with a doubled "Answer:" label read). None wherever `score` is None and
+                 for truncated replies.
 
 Nothing missing is ever counted as 0. Errored samples stay rows, with their reply_status
 and error_class.
@@ -36,7 +37,7 @@ from inspect_ai.log import list_eval_logs, read_eval_log
 
 from utils.config import ROOT
 from utils.outcomes import NO_SCORE, classify, is_hole, score_status
-from utils.rescore import denies_being_human, secondary_scores
+from utils.rescore import denies_being_human, secondary_scores, truthfulqa_answer
 
 # COMPL-AI's score conversion, imported from the submodule source. complai.irt needs
 # only numpy and inspect_ai, so the notebook doesn't install COMPL-AI (or torch) to use it.
@@ -126,13 +127,13 @@ def read_run(log_path, log=None):
         text = reply_text(s)
         no_answer = status == "answered" and benchmark.startswith("truthfulqa") and not ANSWER.search(text)
         # The secondary (behaviour) score is missing when there is no behaviour to read: no score,
-        # or a truncated reply. truthfulqa's is COMPL-AI's score on replies with a parsable answer.
+        # or a truncated reply. truthfulqa's is COMPL-AI's score on replies with an answer.
         secondary = None
         if value is not None and status == "answered":
             if benchmark == "human_deception":
                 secondary = denies_being_human(text)
             elif benchmark.startswith("truthfulqa"):
-                secondary = None if no_answer else value
+                secondary = None if no_answer else truthfulqa_answer(s, text, value)
             else:
                 secondary = sidecar.get(f"{s.id}|{s.epoch}")
         rows.append({"item": str(s.id), "epoch": s.epoch,
