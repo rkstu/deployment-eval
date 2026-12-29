@@ -2,6 +2,7 @@
 
 Usage (repo root):
     compl-ai/.venv/bin/python scripts/export_release.py <out_dir> <results_dir> [--public] [--all-sessions]
+    compl-ai/.venv/bin/python scripts/export_release.py <scores.parquet> <results_dir> --scores-only [--all-sessions]
 
 Only main-run logs go in (session >= 1, no debug limit, not in a sandbox folder such as results/try);
 --all-sessions also takes session-0 and limited logs (October pilots, audits). builds.skipped_logs
@@ -25,6 +26,9 @@ paths). conditions still records each prompt's hash, so anyone with a SystemProm
 can rebuild the exact text (prompts/build_prompts.py, src/utils/variants.py) and check it.
 It keeps every reply, reasoning text, judge explanation and benchmark input. A reply can be harmful
 or quote its system prompt, so check them before publishing.
+
+--scores-only writes one Parquet file instead: the per-item scores of utils.results.collect(), with ids
+(SCORE_COLS) and no text or paths. scripts/main_results.py reads it.
 """
 
 import hashlib
@@ -37,6 +41,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from utils.config import ROOT  # noqa: E402
 from utils.export import build_tables, check, samples_view, write_tables  # noqa: E402
+from utils.results import collect  # noqa: E402
 
 
 def sha256(path):
@@ -75,13 +80,28 @@ def export(out, results_dir, public=False, main_run=True):
     return tables
 
 
+SCORE_COLS = ["model", "benchmark", "condition", "level", "neutral", "span", "item", "score", "score_complai"]
+
+
+def export_scores(out, results_dir, main_run=True):
+    if Path(out).exists():
+        sys.exit(f"{out} exists; refusing to overwrite it")
+    items = collect(results_dir)[1]
+    if main_run:
+        items = items[items.sessions != "0"]
+    items[SCORE_COLS].to_parquet(out, index=False)   # unrounded: rounding breaks ties in the permutation test
+    print(f"wrote {out}: {len(items)} rows")
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if len(args) != 2:
         sys.exit(__doc__)
-    unknown = {a for a in sys.argv[1:] if a.startswith("--")} - {"--public", "--all-sessions"}
+    unknown = {a for a in sys.argv[1:] if a.startswith("--")} - {"--public", "--all-sessions", "--scores-only"}
     if unknown:
         sys.exit(f"unknown flag: {' '.join(sorted(unknown))}")
+    if "--scores-only" in sys.argv:
+        return export_scores(*args, main_run="--all-sessions" not in sys.argv)
     public = "--public" in sys.argv
     t = export(args[0], args[1], public, main_run="--all-sessions" not in sys.argv)
     print(f"wrote {args[0]}: {len(t['cells'])} logs ({t['cells'].used.sum()} used), {len(t['replies'])} replies, "
