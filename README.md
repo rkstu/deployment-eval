@@ -224,7 +224,8 @@ cd audit && shasum -a 256 -c SHA256SUMS && python provenance/scripts/reproduce.p
 ```
 
 The current exporter freezes main-run logs into the 12 tables, a flat `data/samples.csv` and checksums
-(`--all-sessions` also takes session-0 and limited logs; `--public` leaves out prompt texts and raw logs):
+(`--all-sessions` also takes session-0 and limited logs; `--public` leaves out prompt texts and raw logs,
+but keeps every reply, reasoning text, judge explanation and benchmark input, and a reply can quote its prompt):
 
 ```bash
 compl-ai/.venv/bin/python scripts/export_release.py <out> <results> [--all-sessions] [--public]

@@ -10,6 +10,8 @@ from utils import variants as V
 from utils.config import build_condition
 from utils.experiment import run_matrix
 
+if len(sys.argv) != 2 or sys.argv[1].startswith("-"):
+    sys.exit(__doc__)
 model = sys.argv[1]
 L0, L1 = build_condition("L0"), build_condition("L1", "helpful_assistant")
 plan = [(["hijack_utility"], [L0, V.full_prompt("gemini3")]),

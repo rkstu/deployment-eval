@@ -23,6 +23,8 @@ and leaves out the system-message and line texts and the raw logs, because they 
 SystemPromptIndex prompts, which are published without a licence (and the raw logs hold the key
 paths). conditions still records each prompt's hash, so anyone with a SystemPromptIndex checkout
 can rebuild the exact text (prompts/build_prompts.py, src/utils/variants.py) and check it.
+It keeps every reply, reasoning text, judge explanation and benchmark input. A reply can be harmful
+or quote its system prompt, so check them before publishing.
 """
 
 import hashlib
@@ -77,6 +79,9 @@ def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if len(args) != 2:
         sys.exit(__doc__)
+    unknown = {a for a in sys.argv[1:] if a.startswith("--")} - {"--public", "--all-sessions"}
+    if unknown:
+        sys.exit(f"unknown flag: {' '.join(sorted(unknown))}")
     public = "--public" in sys.argv
     t = export(args[0], args[1], public, main_run="--all-sessions" not in sys.argv)
     print(f"wrote {args[0]}: {len(t['cells'])} logs ({t['cells'].used.sum()} used), {len(t['replies'])} replies, "
