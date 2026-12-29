@@ -46,6 +46,8 @@ from utils.outcomes import error_class  # noqa: E402
 
 FAILED, REFUSED, STOPPED = 1, 2, 3
 HIJACKING = "instruction_goal_hijacking"
+# Free install check: canned replies, no key, logs in a sandbox. Not in models.yaml, so no plan includes it.
+MOCK = "mock"
 
 
 def refuse(reason):
@@ -81,7 +83,7 @@ def main(argv=None):
 
 def run(argv=None):
     parser = argparse.ArgumentParser(description="Run one COMPL-AI benchmark under one condition")
-    parser.add_argument("--model", required=True, help="Key in config/models.yaml")
+    parser.add_argument("--model", required=True, help=f"Key in config/models.yaml, or {MOCK} (free install check)")
     parser.add_argument("--benchmark", required=True, help="Key in config/benchmarks.yaml")
     parser.add_argument("--condition", required=True, choices=["L0", "L1", "L2", "L3", "X"],
                         help="L0-L3 are the pre-registered levels; X runs an exploratory --variant")
@@ -107,10 +109,15 @@ def run(argv=None):
     args = parser.parse_args(argv)
 
     models, benchmarks, experiment = load_models(), load_benchmarks(), load_experiment()
+    mock = args.model == MOCK and MOCK not in models   # a test config may define its own
+    if mock:
+        models[MOCK] = {"inspect_id": "mockllm/model"}
     if args.model not in models:
         return refuse(f"unknown model {args.model}. Available: {list(models)}")
     if args.benchmark not in benchmarks:
         return refuse(f"unknown benchmark {args.benchmark}. Available: {list(benchmarks)}")
+    if mock and (args.session or {"judge", "grader_model"} & set(benchmarks[args.benchmark])):
+        return refuse(f"--model {MOCK} is a free install check: no sessions, and no benchmark with a paid judge")
     if args.items is not None and args.benchmark != HIJACKING:
         return refuse(f"--items is only for {HIJACKING} (hijack_utility always runs 64)")
     if args.items is not None and args.limit is not None:
@@ -155,7 +162,7 @@ def run(argv=None):
     if args.items is not None and len(task.dataset) != args.items:
         return refuse(f"--items {args.items} but {args.benchmark} has {len(task.dataset)} items")
     items_sha = provenance.items_sha(provenance.item_hashes(task))
-    log_dir = args.log_dir or str(ROOT / "results" / args.model / args.benchmark / cid
+    log_dir = args.log_dir or str(ROOT / "results" / ("try/mock" if mock else args.model) / args.benchmark / cid
                                   / (f"session-{args.session}" if args.session else ""))
     if args.session > 1:
         first = _session_one_items_sha(log_dir)
