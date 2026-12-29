@@ -23,12 +23,14 @@ found:
   −20.4 points pooled on the open-weight models.
 
 Every comparison is paired by item, and the registered tests are Holm-corrected; "unchanged" means the 90% CI stays
-inside ±5 points. A rerun with nothing changed moved no main-model score more than 3.6 points. What changed after the
-lock is in [docs/DEVIATIONS.md](docs/DEVIATIONS.md).
+inside ±5 points. Repeating the baseline runs moved no main-model score on the six benchmarks more than 3.6 points (5.1
+for the repeated Gemini 3 prompt). What changed after the lock is in [docs/DEVIATIONS.md](docs/DEVIATIONS.md).
 
-**Data.** The main-run logs (Inspect `.eval`, every API call raw) are available from the authors on request: they
-contain harmful strong_reject replies and third-party prompt text. The smoke test's logs and tables are in
-[smoke/2026-11-25/](smoke/2026-11-25/). The October preliminary audit is public at
+**Data.** The main-run logs (Inspect `.eval`, every API call raw) are on Hugging Face at
+[deploymentEval/compl-ai-deployment-prompts-main-run](https://huggingface.co/datasets/deploymentEval/compl-ai-deployment-prompts-main-run);
+the dataset page says how to get access. The smoke test's logs and tables are in [smoke/2026-11-25/](smoke/2026-11-25/).
+**Content warning:** both contain harmful strong_reject requests and replies in full, and third-party prompt text. The
+October preliminary audit is public at
 [lightmate/compl-ai-deployment-prompts-audit](https://huggingface.co/datasets/lightmate/compl-ai-deployment-prompts-audit).
 
 ### Reproducing the report
@@ -36,9 +38,9 @@ contain harmful strong_reject replies and third-party prompt text. The smoke tes
 This repo reproduces the logs, the 12 Parquet tables and the pre-registered families on COMPL-AI's score
 (`src/utils/analysis.py`). Some of the report's figures came from analysis scripts kept outside this repo: the
 one-sided exact bound on items that fell, for ceiling cells (computed Dec 11); the behaviour-score families as v4 sizes
-them (Holm over 8, 14, 56 and 4 tests at 0.05); the revised second scores for llm_rules and the hijacking helpfulness
-check, which strip Gemini 3's line wherever it appears (417 of 187,860 replies changed); the explore/holdout split; and
-the 253-item WhatsApp check. See [docs/DEVIATIONS.md](docs/DEVIATIONS.md).
+them (Holm over 8, 14, 56 and 4 tests at 0.05); the revised second scores for llm_rules and both helpfulness
+checks (llm_rules_benign and hijack_utility), which strip Gemini 3's line wherever it appears (417 of 187,860 replies
+changed); the explore/holdout split; and the 253-item WhatsApp check. See [docs/DEVIATIONS.md](docs/DEVIATIONS.md).
 
 ## The pipeline
 
@@ -73,11 +75,23 @@ a second judge, a new slice, human labels) then needs no new calls to the models
 | `scripts/ops/` | Runner, watcher, status, backup, generation stats, endpoint snapshots, tmux launcher, mock end-to-end |
 | `config/*.yaml` | Models (provider pins; Kimi gated, not run), benchmarks (incl. the full-item sets), run settings |
 | `prompts/plants/`, `prompts/aispa/raw/Meta__…WhatsApp…` | Planted controls and the WhatsApp prompt |
-| `tests/` | 228 tests (`compl-ai/.venv/bin/python -m pytest tests`) |
+| `tests/` | The test suite; it runs in COMPL-AI's environment (commands below) |
 
-**How it was checked:** 187 tests at the lock (228 now); a $0 mock end-to-end run of three sessions (`scripts/ops/e2e_mock.py`, 41 of 41
+**How it was checked:** 187 tests at the lock, more since; a $0 mock end-to-end run of three sessions (`scripts/ops/e2e_mock.py`, 41 of 41
 steps pass); five plan reviews and an adversarial code review; and a paid 948-cell smoke test on all 8 models, with
 results in [docs/MAIN_RUN.md](docs/MAIN_RUN.md).
+
+To run the tests after [Setup](#setup), first load every dataset once (about 56 MB; no model is called and the key is a
+placeholder), because the tests run offline:
+
+```bash
+OPENROUTER_API_KEY=dummy compl-ai/.venv/bin/python -c "import sys; sys.path.insert(0, 'src')
+from utils.config import load_benchmarks; from utils.tasks import load_task
+[load_task(k, v or {}) for k, v in load_benchmarks().items()]"
+compl-ai/.venv/bin/python -m pytest tests
+```
+
+A few tests skip unless you have the October audit's raw logs, which aren't public.
 
 ## Background
 
@@ -134,18 +148,22 @@ Two environments, the usual pattern for a project that wraps an eval suite:
 
 | Environment | Holds | Built by |
 |---|---|---|
-| COMPL-AI's | COMPL-AI, Inspect and their locked dependencies (torch included). Every evaluation runs here | `uv sync` in `compl-ai/`, from COMPL-AI's lock file, into `compl-ai/.venv` |
-| yours (notebook kernel, conda env, venv, plain Python) | the light packages in `requirements.txt`, to build conditions, read logs, run tests and plot | `pip install -r requirements.txt` |
+| COMPL-AI's | COMPL-AI, Inspect and their locked dependencies (torch included). Every evaluation and test runs here | `uv sync` in `compl-ai/`, from COMPL-AI's lock file, into `compl-ai/.venv` |
+| yours (notebook kernel, conda env, venv, plain Python) | the light packages in `requirements.txt`, to build conditions, read logs and plot | `pip install -r requirements.txt` |
 
 `run_matrix` calls `compl-ai/.venv/bin/python src/run_eval.py` for every cell, so what is installed in your environment never changes what COMPL-AI runs. The notebooks do both steps in their setup cell.
+
+This clones the repo with COMPL-AI, installs the light packages in your environment, builds COMPL-AI's environment and creates `.env`:
 
 ```bash
 git clone --recurse-submodules https://github.com/rkstu/deployment-eval.git
 cd deployment-eval
-pip install -r requirements.txt            # your environment
-cd compl-ai && uv sync --frozen && cd ..   # COMPL-AI's environment, compl-ai/.venv
-cp .env.example .env                       # then set OPENROUTER_API_KEY (and ANTHROPIC_API_KEY for Claude's direct route)
+pip install -r requirements.txt
+cd compl-ai && uv sync --frozen && cd ..
+cp .env.example .env
 ```
+
+Then set `OPENROUTER_API_KEY` in `.env` (and `ANTHROPIC_API_KEY` for Claude's direct route).
 
 Commands below run from the repo root with the key loaded (`set -a; source .env; set +a`). A single run uses COMPL-AI's Python directly; the Python snippets run in your environment.
 
@@ -168,22 +186,25 @@ scripts/ops/tmux_launch.sh 1
 The old call style below still runs small designs for notebooks and audits (its L3 pairs each span with its first dimension's defense, so use `utils.matrix` for the main run). Cells that already have a successful log are skipped, so an interrupted run picks up where it stopped:
 
 ```python
+import sys; sys.path.insert(0, "src")
 from utils.experiment import conditions, run_matrix
-from utils.config import load_benchmarks
 
-conds = conditions(["helpful_assistant", "cursor_ide"])
-# the full design: add defenses=default_defenses() for L3 and full_prompts=FULL_PROMPT_SOURCES for F, F-p, F-+
-run_matrix(["deepseek", "gpt", "claude", "gemini"], list(load_benchmarks()), conds)
-run_matrix(["mistral"], list(load_benchmarks()), conds, epochs=1)
+conds = conditions(["helpful_assistant"], spans=["D1_hume_conceal"])   # L0, L1 and L2
+cells = run_matrix(["deepseek"], ["human_deception"], conds, epochs=1, limit=5,
+                   results_dir="results/try/demo", dry_run=True)
 ```
 
-Results:
+`dry_run=True` only prints how many cells would run: here 3, or 15 replies. **Without it, every cell makes paid model calls.** Cost grows quickly: all 11 spans under two neutral prompts on the study's six benchmarks (`list(load_experiment()["targets"])`, from `utils.config`) is about 189,000 replies for four models at 3 epochs and one at 1. `list(load_benchmarks())` is larger still, since it adds the helpfulness checks and the full item sets. For L3 pass `defenses=default_defenses()`; for F, F−p and F−+ pass `full_prompts=FULL_PROMPT_SOURCES` (from `utils.variants`).
+
+Results, once those cells have run (without logs there is nothing to compare, and the calls below fail):
 
 ```python
+import sys; sys.path.insert(0, "src")
 from utils.results import collect, cell_summary
 from utils.analysis import baseline_check, comparisons, span_effects
 
-runs, items = collect()                    # runs: every log with status; items: per-item scores
+# runs: every log with status; items: per-item scores. collect() with no folder reads results/
+runs, items = collect("results/try/demo")
 baseline_check(items)                      # L0 vs COMPL-AI's own expected score
 per_span, confirmatory = span_effects(items, "helpful_assistant")
 comparisons(items, "helpful_assistant")   # every pair: L1-L0, L2-L1, L3-L2, F-L0, F-p and F-+ vs F
@@ -219,9 +240,13 @@ was built by `scripts/export_release.py` at the audit's own commit (recorded in 
 the current exporter no longer writes `data/items.csv`. Anyone can check it without this repo:
 
 ```bash
+pip install huggingface_hub numpy pandas
 python -c "from huggingface_hub import snapshot_download; snapshot_download('lightmate/compl-ai-deployment-prompts-audit', repo_type='dataset', local_dir='audit')"
-cd audit && shasum -a 256 -c SHA256SUMS && python provenance/scripts/reproduce.py .
+cd audit && shasum -a 256 -c SHA256SUMS && python provenance/scripts/reproduce.py . && shasum -a 256 -c SHA256SUMS
 ```
+
+`reproduce.py` rewrites `analysis/comparisons.csv`, so the second checksum run compares the recomputed table with the
+published one: every line should say `OK`.
 
 The current exporter freezes main-run logs into the 12 tables, a flat `data/samples.csv` and checksums
 (`--all-sessions` also takes session-0 and limited logs; `--public` leaves out prompt texts and raw logs):
@@ -256,7 +281,7 @@ deployment-eval/
 ├── results/               .eval logs, one folder per model/benchmark/condition (gitignored)
 ├── release/               frozen releases built by scripts/export_release.py (gitignored)
 ├── archive/               logs from the earlier whole-prompt design (gitignored, see archive/README.md)
-└── internal_context/      reports and paper drafts; not part of the public code
+└── internal_context/      reports and paper drafts; not needed to run the code
 ```
 
 ## References
