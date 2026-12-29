@@ -115,8 +115,8 @@ log each such cell contributes.
 | `log_path` | str | no | path of the log relative to the results dir | |
 | `log_sha256` | str | no | sha256 of the `.eval` file bytes | |
 | `log_bytes` | int | no | file size | bytes |
-| `used` | bool | no | `results.pick_logs`: the newest complete successful log of its (cell, session), else the newest successful one; session-0 logs are never used in a cell that has sessions, and a session >= 1 log with a debug limit is never used | |
-| `superseded_reason` | str | yes | why the log isn't used | `not success`, `a newer or complete log in its session`, `session 0 in a cell with sessions`, `debug limit` |
+| `used` | bool | no | `results.pick_logs`: the newest complete successful log of its (cell, session), else the newest successful one; session-0 logs are never used in a cell that has sessions, or if they ran a different prompt text from the cell's latest attempt, and a session >= 1 log with a debug limit is never used | |
+| `superseded_reason` | str | yes | why the log isn't used | `not success`, `a newer or complete log in its session`, `session 0 in a cell with sessions`, `an earlier prompt text`, `debug limit` |
 | `superseded_by` | str | yes | `cell_run_id` of the used log in the same (cell, session) | FK `cells` |
 
 ## `conditions`

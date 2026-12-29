@@ -25,7 +25,7 @@ from pathlib import Path
 
 from inspect_ai.log import read_eval_log, read_eval_log_sample, read_eval_log_sample_summaries
 
-from utils.config import PROMPTS, ROOT, build_condition, load_experiment, load_models
+from utils.config import PROMPTS, ROOT, build_condition, load_experiment, load_models, load_variant
 from utils.variants import full_prompt
 
 from utils.config import instance_id, text_sha
@@ -108,13 +108,17 @@ def _newest(log_dir):
         return logs[-1], None
 
 
-def _done(log_dir, epochs, limit=None):
-    """Old call style: the newest log finished and covers (epochs, limit)."""
+def _done(log_dir, epochs, limit=None, sha=None):
+    """Old call style: the newest log finished, covers (epochs, limit) and ran the text with this sha.
+    Older logs have no condition_sha and stay valid."""
     _, h = _newest(log_dir)
     if h is None or h.status != "success":
         return False
+    meta = h.eval.metadata or {}
     # Logs written before run_eval.py recorded the limit have none, and count as full runs.
-    return _covers(h.eval.config.epochs or 1, (h.eval.metadata or {}).get("limit"), epochs, limit)
+    if not _covers(h.eval.config.epochs or 1, meta.get("limit"), epochs, limit):
+        return False
+    return meta.get("condition_sha") in (None, sha)
 
 
 def _complete(log_dir, want, items=None):
@@ -219,6 +223,20 @@ def _condition_args(c):
     return args
 
 
+def _text_sha_now(c):
+    """Old call style: sha of the text run_eval.py will read. The prompt file may have been edited since `c` was
+    built, in an earlier notebook cell say."""
+    now = load_variant(c["variant"]) if c.get("variant") else \
+        build_condition(c["level"], c.get("neutral"), c.get("span"), c.get("defense"))
+    return text_sha(now["text"])
+
+
+def _note_text(log_dir, sha):
+    """Old call style: record the text asked for, so results.pick_logs knows it even if the run leaves no log."""
+    with open(log_dir / "run.log", "a") as out:
+        out.write(f"=== text {datetime.now(timezone.utc).isoformat()} {sha}\n")
+
+
 def _session_cells(models, conds, session, include_gated=False):
     """(model, benchmark, cond) for one session. 1-epoch models run in session 1 only; gated models
     (models.yaml `gated: true`, Kimi) only with include_gated."""
@@ -257,13 +275,16 @@ def run_matrix(models, conds, session=None, *, results_dir=None, order_seed=0, s
         epochs = epochs or exp["epochs"]
         _check_limit(limit, benchmarks, base)
         plan = []
-        for m, b, c in product(models, benchmarks, conds):
+        shas = [_text_sha_now(c) for c in conds]     # a missing prompt file stops here, before anything runs
+        for m, b, (c, sha) in product(models, benchmarks, list(zip(conds, shas))):
             log_dir = base / m / b / c["id"]
-            cmd = ["--model", m, "--benchmark", b, "--epochs", str(epochs), *_condition_args(c)]
+            cmd = ["--model", m, "--benchmark", b, "--epochs", str(epochs), *_condition_args(c), "--expected-sha", sha]
             cmd += ["--limit", str(limit)] if limit else []
             cmd += ["--log-dir", str(log_dir)]
             cmd += ["--max-connections", str(max_connections)] if max_connections else []
-            plan.append(((m, b, c), log_dir, cmd, lambda d=log_dir: _done(d, epochs, limit)))
+            plan.append(((m, b, c), log_dir, cmd, lambda d=log_dir, s=sha: _done(d, epochs, limit, s)))
+            if log_dir.is_dir() and not dry_run:
+                _note_text(log_dir, sha)
         todo = [p for p in plan if not p[3]()]
         tag = "pre-session"
     else:
