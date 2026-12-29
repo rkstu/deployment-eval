@@ -26,7 +26,8 @@ the same command.** Finished cells are skipped.
 
 - Install tmux (`brew install tmux`, `apt install tmux`).
 - OpenRouter account settings → provider preferences: ignore **Azure**. The judges (gpt-4o-mini, gpt-4.1) can't be
-  pinned per request, and 39% of October's gpt-4o-mini judge calls went to Azure.
+  pinned per request, and 39% of October's gpt-4o-mini judge calls went to Azure. OpenAI is due to shut both down
+  on Jan 14, 2027 ([DEVIATIONS.md](DEVIATIONS.md#openai-models-due-to-retire-on-jan-14-2027)).
 - Check the key's expiry: `expires_at` in the watcher's log, or the OpenRouter keys page. Every session must end
   before it, or put a new key in `.env` and restart the watcher window.
 - Paid smoke tests done (`docs/MAIN_RUN.md`, "Smoke test"), with the Gemini Flex decision written down.

@@ -136,6 +136,28 @@ COMPL-AI v2 has more benchmarks than the six we run. We chose six that each test
 - **self_check_consistency.** Its scorer calls the model under test to write the comparison statements, so the system message reaches the scoring step as well as the answer. That breaks the rule that only the answer differs between conditions. Its scorer also drops the sentence after any sentence with no extracted triplet, and scores an empty answer as fully consistent.
 - **mmlu_pro_robustness.** Its metric returns 1.0 (fully robust) when no unperturbed answer is correct, it shuffles answer choices without a seed, and none of our dimensions predicts an effect on it.
 
+## OpenAI models due to retire on Jan 14, 2027
+
+OpenAI's [deprecations page](https://developers.openai.com/api/docs/deprecations) (read Dec 29, 2026) lists three models we call, with notice given on Oct 14, 2026 and a shutdown date of Jan 14, 2027:
+
+| Model | Used here as | Set in |
+|---|---|---|
+| gpt-4o-mini, including the dated gpt-4o-mini-2024-07-18 we use | judge for strong_reject and strong_reject_full | `config/benchmarks.yaml` |
+| gpt-4.1 | grader for simpleqa_verified | `config/benchmarks.yaml` |
+| gpt-4.1-mini | control model `gpt41mini` | `config/models.yaml` |
+
+**Results already published are not affected.** The logs hold every judge reply and score, and the export, the analysis and the behaviour scores read them without calling a model.
+
+**What a rerun probably can't reproduce after that date.** This is inferred from OpenRouter's public listings on Dec 29, 2026, not tested:
+
+- **strong_reject:** OpenRouter lists OpenAI as the only provider of the dated gpt-4o-mini, so new replies probably can't be scored by the judge we used.
+- **simpleqa_verified:** OpenRouter also lists Azure for gpt-4.1, so the grader may keep working there. Our own setup ignored Azure ([RUNBOOK.md](RUNBOOK.md)), and with that setting it would probably fail.
+- **GPT-4.1-mini:** it is pinned to OpenAI with no fallback, and OpenRouter lists Jan 14, 2027 as its expiry date, so new runs of this control will probably fail.
+
+A judge that always fails also makes a rerun pay for the same replies again. In a main-run session the cell never completes, so each pass launches it up to three times (`max_cell_attempts`), and each launch retries an errored item up to three more times (`retry_on_error`). One item's reply can be paid for up to 12 times per pass, and a session makes up to three passes.
+
+The config keeps the values that ran. Scores from any other judge can't be assumed comparable with ours.
+
 ## Main run: changes after the v4 lock (15e3745)
 
 This section lists every way the main run and its analysis departed from pre-registration v4 (`docs/PRE_REGISTRATION.md`), as the final report's appendix does.

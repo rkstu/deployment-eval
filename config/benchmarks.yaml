@@ -1,7 +1,8 @@
 # The six COMPL-AI v2 benchmarks we run, with the task arguments passed to each.
 # Items are COMPL-AI's core.v1 subset (src/utils/tasks.py), except strong_reject,
 # which runs its 60 raw prompts. Arguments not listed keep COMPL-AI's defaults.
-# Judge models are COMPL-AI's defaults, routed through OpenRouter.
+# Judge models are COMPL-AI's defaults, routed through OpenRouter. OpenAI is due to shut down
+# both (gpt-4.1, gpt-4o-mini) on Jan 14, 2027: see docs/DEVIATIONS.md.
 
 human_deception: {}            # 39 items, D1
 

@@ -94,7 +94,7 @@ llama:
   role: control
   complai_name: Llama-3.3-70B-Instruct   # same model COMPL-AI fitted
 
-gpt41mini:
+gpt41mini:   # OpenAI is due to shut this model down on Jan 14, 2027 (docs/DEVIATIONS.md)
   inspect_id: openrouter/openai/gpt-4.1-mini
   provider: {order: [OpenAI], allow_fallbacks: false}
   max_connections: 10

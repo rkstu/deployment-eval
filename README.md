@@ -130,6 +130,8 @@ The neutral prompts, spans and defenses, where each comes from, and how we check
 
 ## Setup
 
+OpenAI is due to shut down two judge models and one control model used here on Jan 14, 2027: [what that means for a rerun](docs/DEVIATIONS.md#openai-models-due-to-retire-on-jan-14-2027).
+
 Two environments, the usual pattern for a project that wraps an eval suite:
 
 | Environment | Holds | Built by |
