@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from utils import experiment
+from utils import config, experiment
 from utils.experiment import _complete, _done, cell_order, run_matrix, text_sha
 
 HERE = Path(__file__).parent
@@ -225,6 +225,49 @@ def test_old_call_style_still_works(fake):
     assert c["epochs"] == 3 and c["session"] is None and c["log_dir"].endswith("m3/human_deception/L0")
     assert run_matrix(["m3"], ["human_deception"], [cond()], epochs=3, results_dir=fake.results, dry_run=True) == []
     assert len(run_matrix(["m3"], ["human_deception"], [cond()], epochs=1, results_dir=fake.results, dry_run=True)) == 1
+
+
+def _without_sha(results):
+    """Turn every log into one from before condition_sha was recorded."""
+    from inspect_ai.log import read_eval_log, write_eval_log
+    for path in Path(results).rglob("*.eval"):
+        log = read_eval_log(str(path))
+        del log.eval.metadata["condition_sha"]
+        write_eval_log(log, str(path))
+
+
+def test_old_call_reruns_a_cell_when_its_prompt_changed(fake, tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "PROMPTS", tmp_path)
+    prompt = tmp_path / "neutral" / "mine.md"
+    prompt.parent.mkdir()
+    prompt.write_text("Version A")
+    args = ["m3"], ["human_deception"], [config.build_condition("L1", "mine")]   # built once, as in a notebook
+    todo = lambda: len(run_matrix(*args, epochs=1, results_dir=fake.results, dry_run=True))
+    run_matrix(*args, epochs=1, results_dir=fake.results)
+    assert todo() == 0
+    prompt.write_text("Version B")
+    assert todo() == 1
+    assert run_matrix(*args, epochs=1, results_dir=fake.results) == []
+    assert [c["expected_sha"] for c in fake.calls()] == [text_sha("Version A"), text_sha("Version B")] and todo() == 0
+    prompt.write_text("Version A")
+    assert todo() == 1                                          # the newest log ran B
+    _without_sha(fake.results)
+    assert todo() == 0
+    prompt.unlink()
+    with pytest.raises(ValueError, match="No neutral named 'mine'"):
+        todo()
+
+
+@pytest.mark.parametrize("mode, done", [("error", False), ("blocked", True)])
+def test_old_call_reruns_a_cell_with_failed_calls(fake, capsys, mode, done):
+    fake.plan({"human_deception": [mode] * 3 + ["ok"]})
+    args = ["m3"], ["human_deception"], [cond()]
+    todo = lambda: len(run_matrix(*args, epochs=1, results_dir=fake.results, dry_run=True))
+    assert len(run_matrix(*args, epochs=1, results_dir=fake.results)) == (0 if done else 1)
+    assert ("FAILED (exit 0): RuntimeError('500 internal server error')" in capsys.readouterr().out) is not done
+    assert todo() == (0 if done else 1)
+    _without_sha(fake.results)                                  # older logs: skipped, as before
+    assert todo() == 0
 
 
 # ---- order --------------------------------------------------------------------------------

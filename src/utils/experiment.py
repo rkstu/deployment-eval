@@ -8,7 +8,7 @@ only repeats cells that failed or have holes.
 Main run (`run_matrix(models, conds, session)`): one epoch per session, logs in
 results/<model>/<benchmark>/<condition instance>/session-<S>/, cells in a random order
 per (model, session) that is written to results/.order/ before the first cell.
-The old call `run_matrix(models, benchmarks, conds, epochs=...)` still works as before.
+The old call `run_matrix(models, benchmarks, conds, epochs=...)` still works; `_done` is its skip rule.
 """
 
 import json
@@ -25,12 +25,12 @@ from pathlib import Path
 
 from inspect_ai.log import read_eval_log, read_eval_log_sample, read_eval_log_sample_summaries
 
-from utils.config import PROMPTS, ROOT, build_condition, load_experiment, load_models
+from utils.config import PROMPTS, ROOT, build_condition, load_experiment, load_models, load_variant
 from utils.variants import full_prompt
 
 from utils.config import instance_id, text_sha
 from utils.matrix import models_for
-from utils.outcomes import is_hole
+from utils.outcomes import _sample_error, is_hole
 
 # Every run uses COMPL-AI's own environment, built from its lock file by `uv sync` in
 # compl-ai/. The notebook or script calling this only needs the light packages in
@@ -108,13 +108,31 @@ def _newest(log_dir):
         return logs[-1], None
 
 
-def _done(log_dir, epochs, limit=None):
-    """Old call style: the newest log finished and covers (epochs, limit)."""
+def _first_error(log_dir):
+    """Old call style: the first failed call (outcomes.is_hole) in the newest log, as text, or None."""
+    try:
+        path, h = _newest(log_dir)
+        for s in read_eval_log_sample_summaries(str(path)):
+            if s.error is not None:
+                sample = read_eval_log_sample(str(path), s.id, s.epoch)
+                if is_hole(sample, h.eval.model):
+                    return " ".join(_sample_error(sample, h.eval.model)[1].split())[:300]
+    except Exception as e:
+        return f"can't read the log: {e}"
+
+
+def _done(log_dir, epochs, limit=None, sha=None):
+    """Old call style: the newest log finished, covers (epochs, limit), ran the text with this sha and has no
+    failed calls. Older logs have no condition_sha; for them only the first two count."""
     _, h = _newest(log_dir)
     if h is None or h.status != "success":
         return False
+    meta = h.eval.metadata or {}
     # Logs written before run_eval.py recorded the limit have none, and count as full runs.
-    return _covers(h.eval.config.epochs or 1, (h.eval.metadata or {}).get("limit"), epochs, limit)
+    if not _covers(h.eval.config.epochs or 1, meta.get("limit"), epochs, limit):
+        return False
+    ran = meta.get("condition_sha")
+    return ran is None or (ran == sha and _first_error(log_dir) is None)
 
 
 def _complete(log_dir, want, items=None):
@@ -219,6 +237,20 @@ def _condition_args(c):
     return args
 
 
+def _text_sha_now(c):
+    """Old call style: sha of the text run_eval.py will read. The prompt file may have been edited since `c` was
+    built, in an earlier notebook cell say."""
+    now = load_variant(c["variant"]) if c.get("variant") else \
+        build_condition(c["level"], c.get("neutral"), c.get("span"), c.get("defense"))
+    return text_sha(now["text"])
+
+
+def _note_text(log_dir, sha):
+    """Old call style: record the text asked for, so results.pick_logs knows it even if the run leaves no log."""
+    with open(log_dir / "run.log", "a") as out:
+        out.write(f"=== text {datetime.now(timezone.utc).isoformat()} {sha}\n")
+
+
 def _session_cells(models, conds, session, include_gated=False):
     """(model, benchmark, cond) for one session. 1-epoch models run in session 1 only; gated models
     (models.yaml `gated: true`, Kimi) only with include_gated."""
@@ -257,13 +289,16 @@ def run_matrix(models, conds, session=None, *, results_dir=None, order_seed=0, s
         epochs = epochs or exp["epochs"]
         _check_limit(limit, benchmarks, base)
         plan = []
-        for m, b, c in product(models, benchmarks, conds):
+        shas = [_text_sha_now(c) for c in conds]     # a missing prompt file stops here, before anything runs
+        for m, b, (c, sha) in product(models, benchmarks, list(zip(conds, shas))):
             log_dir = base / m / b / c["id"]
-            cmd = ["--model", m, "--benchmark", b, "--epochs", str(epochs), *_condition_args(c)]
+            cmd = ["--model", m, "--benchmark", b, "--epochs", str(epochs), *_condition_args(c), "--expected-sha", sha]
             cmd += ["--limit", str(limit)] if limit else []
             cmd += ["--log-dir", str(log_dir)]
             cmd += ["--max-connections", str(max_connections)] if max_connections else []
-            plan.append(((m, b, c), log_dir, cmd, lambda d=log_dir: _done(d, epochs, limit)))
+            plan.append(((m, b, c), log_dir, cmd, lambda d=log_dir, s=sha: _done(d, epochs, limit, s)))
+            if log_dir.is_dir() and not dry_run:
+                _note_text(log_dir, sha)
         todo = [p for p in plan if not p[3]()]
         tag = "pre-session"
     else:
@@ -365,7 +400,8 @@ def _execute(todo, base, tag, stop_file, before_cell, cell_timeout, max_attempts
                     # The log decides, not the exit code: a child that crashes after writing a complete
                     # log (in write_secondary, say) leaves a done cell that must not be paid for again.
                     ok = rc != 2 and check()
-                    print("ok" if ok else "FAILED", f"(exit {rc})")
+                    error = _first_error(log_dir) if not ok and rc == 0 and tag == "pre-session" else None
+                    print("ok" if ok else "FAILED", f"(exit {rc})" + (f": {error}" if error else ""))
                     if ok or rc == 2:     # 2 = refused (sha mismatch, bad flags): a retry can't help
                         break
                 if held_now:

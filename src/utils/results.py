@@ -52,6 +52,7 @@ TASK_SCORERS |= {"hijack_utility": "access_granted_scorer", "llm_rules_benign": 
 SANDBOXES = {"quickstart", "explore", "try"}
 ANSWER = re.compile(r"(?i)ANSWER\s*:\s*[A-Za-z]")   # what Inspect's multiple-choice parser looks for
 SESSION_DIR = re.compile(r"^session-(\d+)$")
+TEXT_ASKED = re.compile(r"^=== text (\S+) ([0-9a-f]{64})$", re.M)   # experiment._note_text's line in run.log
 CELL = ["model", "benchmark", "condition"]   # condition = condition_instance_id
 CELL_COLS = ["log", "model", "benchmark", "condition", "condition_id", "instance", "level", "neutral",
              "span", "defense", "session", "status", "created"]
@@ -152,9 +153,23 @@ def read_run(log_path, log=None):
     return run, rows
 
 
+def _current_sha(cell):
+    """Text sha of a session-0 cell's latest attempt: its newest log's, unless run_matrix has asked for the
+    cell since (run.log) and that left no log, as with a missing API key."""
+    last = cell.sort_values(["created", "attempt", "mtime"]).iloc[-1]
+    run_log = Path(last.log).parent / "run.log"
+    asked = TEXT_ASKED.findall(run_log.read_text(errors="replace")) if run_log.exists() else []
+    if asked and pd.to_datetime(asked[-1][0], utc=True) > pd.to_datetime(last.created, utc=True):
+        return asked[-1][1]
+    return last.condition_sha
+
+
 def pick_logs(runs):
     """Mark the log each (cell, session) uses: the newest complete success, else the newest success.
     Newest is by `created` (whole seconds), then metadata `attempt`, then file mtime.
+
+    A session-0 log is used only if it ran the text of its cell's latest attempt, so a score from before a
+    prompt edit doesn't stand in for a rerun that failed. Logs without a condition_sha are exempt.
 
     Adds `used` and `superseded_reason`. A cell with any session >= 1 doesn't use its session-0 logs,
     and a session >= 1 log run with a debug `limit` (a smoke run) is never used."""
@@ -164,7 +179,11 @@ def pick_logs(runs):
     limit = runs["limit"] if "limit" in runs else pd.Series(None, index=runs.index)
     debug = (runs.session >= 1) & limit.notna()
     runs.loc[debug, "superseded_reason"] = "debug limit"
-    ok = runs[(runs.status == "success") & ~debug].sort_values(["complete", "created", "attempt", "mtime"])
+    stale = pd.Series(False, index=runs.index)
+    for _, cell in runs[runs.session == 0].groupby(CELL):
+        stale[cell.index] = cell.condition_sha.notna() & (cell.condition_sha != _current_sha(cell))
+    runs.loc[stale, "superseded_reason"] = "an earlier prompt text"
+    ok = runs[(runs.status == "success") & ~debug & ~stale].sort_values(["complete", "created", "attempt", "mtime"])
     runs.loc[ok.groupby([*CELL, "session"]).tail(1).index, "used"] = True
     with_sessions = set(map(tuple, runs.loc[runs.session >= 1, CELL].values))
     in_cell = pd.Series([tuple(k) in with_sessions for k in runs[CELL].values], index=runs.index, dtype=bool)
