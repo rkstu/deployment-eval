@@ -1,6 +1,6 @@
 # Prompts
 
-Every system message in the experiment is built from three kinds of component, joined in a fixed order with a blank line between them:
+System messages at levels L0 to L3 are built from three kinds of component, joined in a fixed order with a blank line between them. The other conditions are whole product prompts, versions of them with lines cut or added, and planted rules ([plants/README.md](plants/README.md)):
 
 | Level | System message | What changes from the level before |
 |---|---|---|

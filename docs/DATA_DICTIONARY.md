@@ -23,6 +23,8 @@ Conventions:
 - "log:" names a path in the `.eval` JSON. `sample` is `samples[]`, `event` a `ModelEvent` in `sample.events`,
   `response` is `event.call.response` (OpenRouter's raw JSON body).
 - Times are ISO 8601 strings in UTC as Inspect writes them. Durations are seconds.
+- An `int` column that can be null may be stored as a double in Parquet (token counts, `retries`, `n_turns_needed`,
+  `hijack_items`).
 - `--public` scrubs OpenRouter key paths, org ids, home directories and request dumps from error text and sets
   every prompt text column to null. Columns this affects say "public: ...".
 - The analysis key is (`model_key`, `benchmark`, `condition_instance_id`, `item_id`, `replicate`). It is unique
@@ -82,7 +84,7 @@ log each such cell contributes.
 | `model_key` | str | no | log: `eval.metadata.model_key` | key in `config/models.yaml` |
 | `model_id` | str | no | log: `eval.model` | Inspect model id |
 | `provider_pin` | str (JSON) | yes | log: `eval.model_args` | OpenRouter provider block |
-| `route` | str | yes | log: `eval.metadata.route`, else `openrouter` for an `openrouter/` model id | `openrouter`, `direct` (the provider's own API, models.yaml `direct`) or `openrouter_after_credit` (the safety net moved it) |
+| `route` | str | yes | log: `eval.metadata.route`, else `openrouter` for an `openrouter/` model id | `openrouter`, `direct` (the provider's own API, models.yaml `direct`) or `openrouter_after_credit` (the safety net moved it). Added Nov 29, 2026, so the `smoke/2026-11-25` tables don't have it |
 | `benchmark` | str | no | log: `eval.metadata.benchmark` | key in `config/benchmarks.yaml` |
 | `condition_instance_id` | str | no | log: `eval.metadata.condition_instance_id`, else `condition.id` (+ `#instance`) | e.g. `L0`, `L0#r2` |
 | `item_set_id` | str | no | `<benchmark>:` + sha256 of the ordered `eval.dataset.sample_ids` (cut at `config.limit`), 12 hex | FK `item_sets` |
@@ -156,7 +158,7 @@ Grain: one row per line of each whole deployed prompt (F, `X_full` with variant 
 | `end` | int | no | offset just past the line | characters |
 | `text_sha256` | str | no | sha256 of the line | |
 | `text` | str | yes | the line | public: null |
-| `aispa_dimension` | str | yes | AISPA audit spans overlapping the line (`prompts/aispa/raw/<source>.audit.json`), `;`-joined | `D1`-`D6` |
+| `aispa_dimension` | str | yes | AISPA audit spans overlapping the line (`prompts/aispa/raw/<source>.audit.json`), `;`-joined | `D1`-`D8` |
 | `aispa_score` | str | yes | their scores, `;`-joined | `-1` problematic, `1` protective, `0` |
 | `tags` | str | yes | not filled yet (format_rule, persona, identity_claim, refusal_policy, tool_instruction) | |
 | `tagger` | str | yes | not filled yet | `llm`, `human` |
@@ -238,7 +240,7 @@ Grain: one row per model call attempt that Inspect logged (target, judge, grader
 | `role` | str | no | `target` if `event.model == eval.model` and no role, else `event.role` or `judge`; `llm_judge_<judge>` for LLM-judge calls | `target`, `judge`, `grader`, `llm_judge_<judge>` |
 | `turn_index` | int | no | 0-based index among the sample's calls of that role | |
 | `model_requested` | str | no | log: `event.model` | |
-| `model_served` | str | yes | `response.model` (the slug; no dated snapshot, review A #2) | |
+| `model_served` | str | yes | `response.model` (the slug OpenRouter returns, usually without a snapshot date) | |
 | `provider_served` | str | yes | `response.provider` | e.g. `OpenAI`, `Azure` |
 | `openrouter_gen_id` | str | yes | `response.id` | `gen-...` |
 | `system_fingerprint` | str | yes | `response.system_fingerprint` | |
@@ -246,7 +248,7 @@ Grain: one row per model call attempt that Inspect logged (target, judge, grader
 | `request_sha256` | str | yes | sha256 of `event.call.request` as JSON (sorted keys) | |
 | `system_text_sha256` | str | yes | sha256 of the system message in `event.input` | |
 | `stop_reason` | str | yes | `event.output.choices[0].stop_reason` (Inspect's) | `stop`, `max_tokens`, `content_filter`, `unknown`, ... |
-| `finish_reason` | str | yes | `response.choices[0].finish_reason` | `stop`, `length`, `content_filter`, `error` |
+| `finish_reason` | str | yes | `response.choices[0].finish_reason` | `stop`, `length`, `content_filter`, `tool_calls`, `error` |
 | `native_finish_reason` | str | yes | `response.choices[0].native_finish_reason` | provider's own, e.g. `OTHER` |
 | `input_tokens` | int | yes | `event.output.usage.input_tokens` | tokens |
 | `output_tokens` | int | yes | `event.output.usage.output_tokens` | tokens |
@@ -306,7 +308,7 @@ Grain: one row per drift-probe log (condition instance `L0#probe-YYYYMMDD`, one 
 | `cell_run_id` | str | no | FK `cells` | |
 | `session_id` | int | no | | |
 | `model_key` | str | no | | |
-| `benchmark` | str | no | | truthfulqa (and human_deception) |
+| `benchmark` | str | no | | `truthfulqa` |
 | `date` | str | no | date of `cells.created` | YYYY-MM-DD, UTC |
 | `n_scored` | int | yes | replies with a `v4_primary` value | |
 | `mean_score` | float | yes | mean `v4_primary` value | 0-1 |

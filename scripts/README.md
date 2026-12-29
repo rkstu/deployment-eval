@@ -2,6 +2,8 @@
 
 Everything between the raw `.eval` logs and checked numbers. The evaluation itself lives in `src/`; these scripts run the audit, freeze its output and check it.
 
+Most of `audit/`, and `reproduce.py`, serve the October audit, not the main run. `compare_helpfulness.py`, `prereg_checks.py` and `reproduce.py` read `data/items.csv`, which only the [October release](https://huggingface.co/datasets/lightmate/compl-ai-deployment-prompts-audit) has, so they fail on a current export. Run `prereg_checks.py` on a copy: it now applies v4's family size and 0.025 threshold, so it replaces the published `analysis/confirmatory.csv` with a different table. `reproduce.py` keeps the 20,000 permutations of pre-registration version 3.2; the pipeline now uses 1,000,000.
+
 | Script | Runs in | What it does |
 |---|---|---|
 | `audit/run_audit.py <model> a\|b` | COMPL-AI's env | runs the pipeline audit for one model at 3 repeats, writing to `results/try/audit` and the exact L0 repeat to `results/try/audit_rep`. Part `a`: human_deception, truthfulqa and llm_rules under L0, L1, three whole prompts and two D1 spans. Part `b`: strong_reject, simpleqa_verified and instruction_goal_hijacking (first 64 items) under L0 and whole prompts |

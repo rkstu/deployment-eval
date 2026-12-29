@@ -4,8 +4,9 @@
 # and grader with no provider block, so they use OpenRouter's default routing. Each model runs at its
 # provider's default reasoning behaviour, as `complai eval` does: no reasoning budget is
 # sent. Checked October 21, 2026: DeepSeek, GPT and Gemini reason by default; Claude
-# reasons on some tasks; Mistral does not. Kimi K2.6 was added later and its default has
-# not been measured yet. Llama 3.3 70B and GPT-4.1-mini are not reasoning models.
+# reasons on some tasks; Mistral does not. Kimi K2.6 was added later; in the Nov 25 smoke
+# test every call it completed had reasoning tokens. Llama 3.3 70B and GPT-4.1-mini are not
+# reasoning models.
 #
 # Model set agreed November 12, 2026 (see config/README.md).
 #
