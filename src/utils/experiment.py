@@ -8,7 +8,7 @@ only repeats cells that failed or have holes.
 Main run (`run_matrix(models, conds, session)`): one epoch per session, logs in
 results/<model>/<benchmark>/<condition instance>/session-<S>/, cells in a random order
 per (model, session) that is written to results/.order/ before the first cell.
-The old call `run_matrix(models, benchmarks, conds, epochs=...)` still works as before.
+The old call `run_matrix(models, benchmarks, conds, epochs=...)` still works; `_done` is its skip rule.
 """
 
 import json
@@ -30,7 +30,7 @@ from utils.variants import full_prompt
 
 from utils.config import instance_id, text_sha
 from utils.matrix import models_for
-from utils.outcomes import is_hole
+from utils.outcomes import _sample_error, is_hole
 
 # Every run uses COMPL-AI's own environment, built from its lock file by `uv sync` in
 # compl-ai/. The notebook or script calling this only needs the light packages in
@@ -108,9 +108,22 @@ def _newest(log_dir):
         return logs[-1], None
 
 
+def _first_error(log_dir):
+    """Old call style: the first failed call (outcomes.is_hole) in the newest log, as text, or None."""
+    try:
+        path, h = _newest(log_dir)
+        for s in read_eval_log_sample_summaries(str(path)):
+            if s.error is not None:
+                sample = read_eval_log_sample(str(path), s.id, s.epoch)
+                if is_hole(sample, h.eval.model):
+                    return " ".join(_sample_error(sample, h.eval.model)[1].split())[:300]
+    except Exception as e:
+        return f"can't read the log: {e}"
+
+
 def _done(log_dir, epochs, limit=None, sha=None):
-    """Old call style: the newest log finished, covers (epochs, limit) and ran the text with this sha.
-    Older logs have no condition_sha and stay valid."""
+    """Old call style: the newest log finished, covers (epochs, limit), ran the text with this sha and has no
+    failed calls. Older logs have no condition_sha; for them only the first two count."""
     _, h = _newest(log_dir)
     if h is None or h.status != "success":
         return False
@@ -118,7 +131,8 @@ def _done(log_dir, epochs, limit=None, sha=None):
     # Logs written before run_eval.py recorded the limit have none, and count as full runs.
     if not _covers(h.eval.config.epochs or 1, meta.get("limit"), epochs, limit):
         return False
-    return meta.get("condition_sha") in (None, sha)
+    ran = meta.get("condition_sha")
+    return ran is None or (ran == sha and _first_error(log_dir) is None)
 
 
 def _complete(log_dir, want, items=None):
@@ -386,7 +400,8 @@ def _execute(todo, base, tag, stop_file, before_cell, cell_timeout, max_attempts
                     # The log decides, not the exit code: a child that crashes after writing a complete
                     # log (in write_secondary, say) leaves a done cell that must not be paid for again.
                     ok = rc != 2 and check()
-                    print("ok" if ok else "FAILED", f"(exit {rc})")
+                    error = _first_error(log_dir) if not ok and rc == 0 and tag == "pre-session" else None
+                    print("ok" if ok else "FAILED", f"(exit {rc})" + (f": {error}" if error else ""))
                     if ok or rc == 2:     # 2 = refused (sha mismatch, bad flags): a retry can't help
                         break
                 if held_now:

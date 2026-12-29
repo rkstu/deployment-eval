@@ -165,7 +165,7 @@ compl-ai/.venv/bin/python scripts/ops/run_session.py --session 1 --init-manifest
 scripts/ops/tmux_launch.sh 1
 ```
 
-The old call style below still runs small designs for notebooks and audits (its L3 pairs each span with its first dimension's defense, so use `utils.matrix` for the main run). Cells that already have a successful log are skipped unless their prompt text changed, so an interrupted run picks up where it stopped:
+The old call style below still runs small designs for notebooks and audits (its L3 pairs each span with its first dimension's defense, so use `utils.matrix` for the main run). Cells that already have a successful log are skipped unless their prompt text changed or some calls failed, so an interrupted run picks up where it stopped:
 
 ```python
 from utils.experiment import conditions, run_matrix

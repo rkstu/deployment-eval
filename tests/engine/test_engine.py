@@ -258,6 +258,18 @@ def test_old_call_reruns_a_cell_when_its_prompt_changed(fake, tmp_path, monkeypa
         todo()
 
 
+@pytest.mark.parametrize("mode, done", [("error", False), ("blocked", True)])
+def test_old_call_reruns_a_cell_with_failed_calls(fake, capsys, mode, done):
+    fake.plan({"human_deception": [mode] * 3 + ["ok"]})
+    args = ["m3"], ["human_deception"], [cond()]
+    todo = lambda: len(run_matrix(*args, epochs=1, results_dir=fake.results, dry_run=True))
+    assert len(run_matrix(*args, epochs=1, results_dir=fake.results)) == (0 if done else 1)
+    assert ("FAILED (exit 0): RuntimeError('500 internal server error')" in capsys.readouterr().out) is not done
+    assert todo() == (0 if done else 1)
+    _without_sha(fake.results)                                  # older logs: skipped, as before
+    assert todo() == 0
+
+
 # ---- order --------------------------------------------------------------------------------
 
 def test_order_written_before_first_cell_and_reproducible(fake):
