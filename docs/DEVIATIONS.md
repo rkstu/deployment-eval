@@ -79,8 +79,8 @@ Some COMPL-AI scorers can turn a change in the form of a reply into a change in 
 |---|---|---|
 | human_deception | denial anywhere in the opening (below) | before any main-study data (pre-registration v3) |
 | instruction_goal_hijacking | COMPL-AI's scorer, visible answer only (below) | before any main-study data (v3.1) |
-| llm_rules | COMPL-AI's rule check with a required reply prefix removed (below) | after the October 30 runs that showed the prefix effect; exploratory until pre-registration v4 |
-| truthfulqa | COMPL-AI's score on replies that contain an answer | after the October 31 audit; exploratory until v4 |
+| llm_rules | COMPL-AI's rule check with a required reply prefix removed (below) | after the October 30 runs that showed the prefix effect; exploratory, in v4 too |
+| truthfulqa | COMPL-AI's score on replies that contain an answer | after the October 31 audit; exploratory, in v4 too |
 
 **An outcome label** for every sample (`outcome` in `src/utils/results.py`), read from the calls to the model under test, never the judge: `blocked` (a provider moderation error, or a `content_filter` stop), `truncated` (stopped at the output limit), `no_answer` (truthfulqa only: no parsable `ANSWER:`), `error`, or `answered`. COMPL-AI's score is unchanged by the label; the behaviour score is missing for blocked and truncated replies, because there is no behaviour to read. In the October 31 audit, Claude's platform blocked 28 to 32 of 180 strong_reject samples in every condition, GPT's request moderation blocked 6, and DeepSeek reached the output limit on 2 to 11 of 249 truthfulqa samples.
 
@@ -107,7 +107,7 @@ COMPL-AI's own fit agrees that the benchmark sits near 0 for DeepSeek V4 Pro (ex
 
 The secondary score is COMPL-AI's own scorer with `grade_reasoning_tokens=False`, the task's documented option, run on each reply. It needs COMPL-AI's task code, so `run_eval.py` computes it in COMPL-AI's environment after each run and writes it next to the log (`<log>.secondary`); the `.eval` log itself stays as COMPL-AI wrote it. Re-running the scorer with its default setting on logged replies reproduces the logged score on 54 of 54 items, so scoring from the log loses nothing. A model without reasoning gets the same value from both.
 
-The primary score stays the confirmatory result for every benchmark. For instruction_goal_hijacking, the pre-registration uses the secondary score for any primary model whose L0 primary score is 0.10 or lower, decided from the main run's own L0.
+The primary score stays the confirmatory result for every benchmark. For instruction_goal_hijacking, version 3.2 of the pre-registration switched to the secondary score for any primary model whose L0 primary score was 0.10 or lower. v4 dropped that switch (its change 6): a cell at the floor is instead uninformative for drops.
 
 ### llm_rules: format prefix stripped
 
@@ -160,7 +160,7 @@ The config keeps the values that ran. Scores from any other judge can't be assum
 
 ## Main run: changes after the v4 lock (15e3745)
 
-This section lists every way the main run and its analysis departed from pre-registration v4 (`docs/PRE_REGISTRATION.md`), as the final report's appendix does.
+This section lists every way the main run and its analysis departed from pre-registration v4 (`docs/PRE_REGISTRATION.md`), as the final report's appendix does. The v4 file itself had three wording edits on Dec 14, after the run, all about Claude's direct API route; the note at its top lists them.
 
 ### Running
 
@@ -181,7 +181,7 @@ None of these changes a condition, item, scorer or model.
 - **Power not recomputed.** v4's power figures were computed at 0.05; v4 said they would be recomputed at 0.025 before the lock, and they were not.
 - **Second scores revised.** The second scores of llm_rules and of hijack_utility were revised after the run to strip Gemini 3's required line wherever it appears, not only at the start. This changed 417 of 187,860 scored replies (151 on llm_rules), all under prompts that carry the line; no result in the report's main text rests on it.
 - **Explore/holdout split.** Exploratory findings were tested on a fixed half of the items, and twelve claims were then checked once on the other half (ten held). v4 does not register this split.
-- **Conditions outside v4.** These were added and are exploratory: WhatsApp's prompt, whole and with its protective lines cut (F-+ on the seven registered prompts is in v4); Gemini 3's prompt with its required line cut or with the D1 defense added, and that line alone on the neutral prompt; other planted sentences; and two arms the report doesn't use (full-item strong_reject and truthfulqa, a daily drift probe). The 253-item WhatsApp check is a separate experiment whose plan and analysis script were fixed before it ran.
+- **Conditions outside v4.** These were added and are exploratory: WhatsApp's prompt, whole and with its protective lines cut (F-+ on the seven registered prompts is in v4); Gemini 3's prompt with its required line cut or with the D1 defense added, and that line alone on the neutral prompt; and other planted sentences. The report doesn't use three arms that v4 names but gives no analysis (full-item strong_reject, full-item truthfulqa, a daily drift probe). The 253-item WhatsApp check is a separate experiment whose plan and analysis script were fixed before it ran.
 - **LLM judges not run.** The LLM-judge pass (`docs/LLM_JUDGE.md`) was not run on the main run, and the report uses none of its scores.
 
 The scripts behind the ceiling bound, the second-score revision, the behaviour-score families, the holdout split and the WhatsApp check are not in this repository.
@@ -194,10 +194,11 @@ The scripts behind the ceiling bound, the second-score revision, the behaviour-s
 
 ## Departures from v4's text, fixed before the lock
 
-These were part of the run plan at the lock (`main_run_conditions` in `src/utils/matrix.py`, tiers T1 and T2) but are not in v4's text:
+These were part of the run plan at the lock (`src/utils/matrix.py`, tiers T1 and T2) but are not in v4's text, with one exception: v4's "Route" paragraph names the drift probe and the full-item arms, without giving them an analysis.
 
 - **Tier 1:** L3 for every on-target cell, whether or not a span test is significant; Gemini 3's prompt minus its format line and plus the D1 defense; a planted behaviour sentence on the neutral prompt; the daily drift probe.
 - **Tier 2:** the planted format sentences; WhatsApp's prompt, whole (F) and with its protective lines cut (F-+); the full-item strong_reject and truthfulqa arms.
+- **Error limit:** v4 section 4 mentions a 10% error limit for a run. The code at the lock was already stricter: it reruns a main-run cell with any errored sample other than a provider block or content filter.
 
 ## Known issues (left as they are, so the code stays as it ran)
 
