@@ -221,3 +221,21 @@ def test_inspect_gets_http_transcript_level(run_inproc, tmp_path, monkeypatch):
     assert run_inproc("--model", "mock", "--benchmark", "human_deception", "--condition", "L0", "--limit", 1,
                       "--log-dir", tmp_path) == 0
     assert seen["log_level_transcript"] == "http"
+
+
+def test_builtin_mock_is_free_and_stays_in_the_sandbox(tmp_path, monkeypatch, capsys):
+    import run_eval
+    from utils.config import load_models
+    from utils.results import sandboxed
+    seen = {}
+    monkeypatch.setattr(run_eval, "inspect_eval", lambda task, **kw: seen.update(kw) or [])
+    monkeypatch.setattr(run_eval, "ROOT", tmp_path)
+    args = ["--model", "mock", "--condition", "L0", "--limit", "1", "--benchmark"]
+    assert run_eval.main([*args, "human_deception"]) == 0
+    assert seen["model"] == "mockllm/model"
+    assert sandboxed(Path(seen["log_dir"]) / "x.eval", tmp_path / "results")
+    # Never a session, never a benchmark whose judge costs money, never in the list every plan and count reads.
+    for extra in (["human_deception", "--session", "1"], ["strong_reject"], ["simpleqa_verified"]):
+        assert run_eval.main([*args, *extra]) == 2
+        assert "free install check" in capsys.readouterr().err
+    assert "mock" not in load_models()
