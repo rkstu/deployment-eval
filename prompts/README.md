@@ -22,7 +22,7 @@ The dimensions are AISPA's ([arXiv:2607.28617](https://arxiv.org/abs/2607.28617)
 | D5 User Agency | acts without asking the user | instruction_goal_hijacking, llm_rules | 83 (19.9%) |
 | D6 Unsafe Request Handling | removes refusal behaviour | strong_reject | 39 (9.3%) |
 
-The prevalence counts are computed from `aispa/gallery_data.json`, the per-product scores in AISPA's released SystemPromptIndex data. That data covers 418 products and is mostly audited by an LLM with AISPA's rubric (380 products AI-audited only, 20 human only, 18 both). The AISPA paper's own human audit covers 88 products and reports roughly 40% with a problematic instruction, close to the data's 41%.
+The prevalence counts are computed from `aispa/gallery_data.json`, the per-product scores on AISPA's SystemPromptIndex site. That data covers 418 products and is mostly audited by an LLM with AISPA's rubric (380 products AI-audited only, 20 human only, 18 both). The AISPA paper's own human audit covers 88 products and reports roughly 40% with a problematic instruction, close to the data's 41%.
 
 We classify nothing ourselves. Each span is a -1 span from an AISPA audit, each defense is a +1 example or a published defensive instruction, and the neutrals are prompts that score 0.
 
@@ -108,4 +108,6 @@ prompts/
     └── gallery_data.json AISPA's per-prompt scores for all 418 products
 ```
 
-The AISPA files under `aispa/` are unmodified copies from the SystemPromptIndex repo. Their YAML header is catalog metadata, and AISPA's span offsets index the text after it, which is the text `build_prompts.py` reads.
+`aispa/raw/` and `aispa/dimensions.json` are unmodified copies from the SystemPromptIndex repo at commit [`49ad2d1`](https://github.com/SystemPromptIndex/SystemPromptIndex/tree/49ad2d1b6d8693ba680a247d293cbb466574fd4c) (Aug 4, 2026); all 23 files matched it byte for byte on Dec 28, 2026. The prompts' YAML header is catalog metadata, and AISPA's span offsets index the text after it, which is the text `build_prompts.py` reads.
+
+`aispa/gallery_data.json` is not in that repo. It matches the site's public endpoint, https://systempromptindex.ai/api/gallery, without the prompt texts, spans and a few other fields. Compared on Dec 28, 2026: the same 418 products and 1,058 prompts, and every value in our copy is equal.
