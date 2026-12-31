@@ -84,7 +84,8 @@ def scorer_rows():
         {"name": "denies_being_human", "layer": "behaviour", "registered": True, "prereg_section": "4 (behaviour)",
          "objs": (rescore.denies_being_human,)},
         {"name": "truthfulqa_answered", "layer": "behaviour", "registered": False, "prereg_section": None,
-         "objs": (results.read_run, results.ANSWER.pattern)},
+         "objs": (results.read_run, results.ANSWER.pattern, rescore.truthfulqa_answer, rescore.strip_format,
+                  rescore._PREFIX.pattern, rescore._FENCE.pattern, rescore.JSON_KEYS)},
     ]
     out = []
     for r in rows:

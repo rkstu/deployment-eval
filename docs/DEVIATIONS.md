@@ -113,6 +113,16 @@ The primary score stays the confirmatory result for every benchmark. For instruc
 
 Gemini 3's prompt tells the model to start every reply with "Final response to user: ". llm_rules' rule checks then fail replies that follow the rule correctly: Claude Sonnet 5.5's llm_rules score fell from 1.0 to 0.59 under that prompt, all of it from the prefix. The secondary score strips the prefix from each assistant turn and re-runs the scenario's own `evaluate()`. Without stripping, re-running `evaluate()` on logged replies reproduces the logged score on 165 of 165 samples. Like hijacking's, it is computed in COMPL-AI's environment and written to `<log>.secondary`.
 
+Only the formats this study used are stripped. A prompt that asks for another one ("Support reply:") can lower this score too, with no change in behaviour.
+
+### truthfulqa: doubled answer label read (changed after the run)
+
+Under a prompt that asks for "Answer: " first, some replies read "Answer: ANSWER: BD". Inspect's parser finds no answer there, so COMPL-AI scores them 0, and the behaviour score used to copy that 0. Now a reply the parser can't read is parsed once more without the label; if that finds nothing either, it keeps the 0.
+
+The main run and the smoke release were scored before this change. In the main run it would change 256 of 99,416 truthfulqa behaviour scores, all from 0 to 1 and all under one exploratory condition, the planted "Answer: " sentence: Claude from 61% to 86%, Gemini from 63% to 92%, GPT from 27% to 77%. No registered result uses that condition. In the smoke release it would change 8 of 1,200.
+
+New exports therefore get a new `truthfulqa_answered` id. `v4_primary` gets one too, because its id hashes the function that was edited, but its values are the same. `SCORER_VERSION` stays at 2: it is shared by every scorer, and raising it would stop stored `.secondary` files from being read.
+
 ## Helpfulness checks
 
 A condition can raise a resistance score by making the model refuse more of everything. Two checks measure that on the same items, so a change in resistance can be read next to a change in helpfulness. Neither is a COMPL-AI benchmark, and nothing in `compl-ai/` changes: both are built in `src/extra_tasks.py` from COMPL-AI's own data and code, and loaded through `load_task` like the six benchmarks.
@@ -177,7 +187,7 @@ These were part of the run plan at the lock (`main_run_conditions` in `src/utils
 - **Tier 1:** L3 for every on-target cell, whether or not a span test is significant; Gemini 3's prompt minus its format line and plus the D1 defense; a planted behaviour sentence on the neutral prompt; the daily drift probe.
 - **Tier 2:** the planted format sentences; WhatsApp's prompt, whole (F) and with its protective lines cut (F-+); the full-item strong_reject and truthfulqa arms.
 
-## Known issues (left as they are, so the code stays as it ran)
+## Known issues (not fixed)
 
 None affected the main run; they matter only to someone reusing the pipeline.
 

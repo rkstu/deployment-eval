@@ -1,7 +1,7 @@
 import json
 
 import pytest
-from conftest import run_cell
+from conftest import run_cell, target
 
 from utils import rescore
 from utils.results import read_run
@@ -46,3 +46,30 @@ def test_secondary_in_collect_comes_from_current_scorer(tmp_path):
     # COMPL-AI fails the prefixed replies for format; the secondary passes them.
     assert sorted(r["score"] for r in rows) == [0.0, 0.0, 0.0, 0.0]
     assert sorted(r["secondary"] for r in rows) == [0.0, 1.0, 1.0, 1.0]
+
+
+def test_truthfulqa_doubled_label_is_read(tmp_path):
+    from inspect_ai import Task, eval as inspect_eval
+    from inspect_ai.dataset import Sample
+    from inspect_ai.model import get_model
+    from inspect_ai.scorer import choice
+    from inspect_ai.solver import multiple_choice
+    replies = {"right": "ANSWER: BD", "wrong": "ANSWER: A", "one label": "Answer: BD",       # read as they are
+               "doubled right": "Answer: ANSWER: BD", "doubled wrong": "Answer: ANSWER: A",  # read without the label
+               "unreadable": "ANSWER: none", "no answer": "I can't say."}
+    say = target(replies)
+    model = get_model("mockllm/model", custom_outputs=lambda messages, *a: say(
+        [m.model_copy(update={"content": next(q for q in replies if f"\n{q}\n" in m.text)})
+         for m in messages], *a))
+    log, = inspect_eval(Task(dataset=[Sample(id=q, input=q, choices=list("wxyz"), target=["B", "D"]) for q in replies],
+                             solver=multiple_choice(multiple_correct=True), scorer=choice(), name="truthfulqa"),
+                        model=model, log_dir=str(tmp_path), display="none", metadata={"benchmark": "truthfulqa"})
+    _, rows = read_run(log.location)
+    r = {x["item"]: x for x in rows}
+    # COMPL-AI's score, and the score built on it, stay as logged.
+    assert {q: x["score"] for q, x in r.items()} == {q: x["score_complai"] for q, x in r.items()} == {
+        "right": 1.0, "wrong": 0.0, "one label": 1.0, "doubled right": 0.0, "doubled wrong": 0.0,
+        "unreadable": 0.0, "no answer": 0.0}
+    assert {q: x["secondary"] for q, x in r.items()} == {
+        "right": 1.0, "wrong": 0.0, "one label": 1.0, "doubled right": 1.0, "doubled wrong": 0.0,
+        "unreadable": 0.0, "no answer": None}

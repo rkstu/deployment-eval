@@ -83,7 +83,7 @@ results in [docs/MAIN_RUN.md](docs/MAIN_RUN.md).
 
 Safety benchmarks score a model with no system prompt, and the scores end up in compliance documentation. Deployed models always run inside a system prompt. [AISPA](https://arxiv.org/abs/2607.28617) audited the system prompts of 88 commercial AI products and found roughly 40% contain at least one instruction that works against users. Its released data, [SystemPromptIndex](https://github.com/SystemPromptIndex/SystemPromptIndex), applies the same rubric to 418 products (mostly audited by an LLM), and 172 of them (41%) have at least one problematic instruction. We test whether real deployed system prompts, and single problematic instructions taken from them, change [COMPL-AI v2](https://github.com/compl-ai/compl-ai) scores; whether a change reflects the model's behaviour or the benchmark's scorer misreading a correct reply; and what restores the score.
 
-The output is a process as well as a result. Take a system prompt, run COMPL-AI with and without it, score every reply twice (with COMPL-AI's scorer and with a behaviour score read from the same reply), trace any change to the line responsible, and test what restores it. Anyone deploying a model can repeat it on their own prompt with this repo.
+The output is a process as well as a result. Take a system prompt, run COMPL-AI with and without it, score every reply with COMPL-AI's scorer and, on four of the six benchmarks, with a behaviour score read from the same reply, trace any change to the line responsible, and test what restores it. Anyone deploying a model can repeat it on their own prompt with this repo.
 
 That gives three questions:
 
