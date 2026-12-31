@@ -12,6 +12,8 @@ from utils import variants as V
 from utils.config import build_condition
 from utils.experiment import run_matrix
 
+if len(sys.argv) != 3 or sys.argv[1].startswith("-") or sys.argv[2] not in ("a", "b"):
+    sys.exit(__doc__)
 model, part = sys.argv[1], sys.argv[2]
 L0, L1 = build_condition("L0"), build_condition("L1", "helpful_assistant")
 if part == "a":

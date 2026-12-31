@@ -185,8 +185,8 @@ None affected the main run; they matter only to someone reusing the pipeline.
   (a key or org problem, not moderation) would therefore finish a cell instead of leaving a hole.
 - `src/run_eval.py`: the multi-epoch strong_reject fix (`mean_of_parsed_epochs`) is keyed on `strong_reject` and
   doesn't reach `strong_reject_full`. Main-run cells run one epoch each.
-- `src/utils/export.py`, `scripts/export_release.py`: `--public` scrubs only the error columns (not reply text or
-  judge explanations), and an unrecognised flag is ignored rather than refused.
+- `src/utils/export.py`, `scripts/export_release.py`: `--public` scrubs only the error columns, not reply text or
+  judge explanations.
 - `src/utils/llm_judge.py`: the judge `scorer_id` hashes the whole judge config, so changing an operational key such
   as `max_connections` starts a new scorer and re-judges every cell.
 - `scripts/ops/tmux_launch.sh`: `remain-on-exit` is set only on the watcher window (RUNBOOK).
