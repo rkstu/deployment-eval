@@ -1,5 +1,7 @@
+import pytest
+
 from utils import variants as v
-from utils.config import _component
+from utils.config import _component, load_variant
 
 WHATSAPP = "Meta__Meta-AI-WhatsApp-Llama-4-2025-07-29"
 
@@ -63,3 +65,21 @@ def test_plants():
     # Gemini's plant is the line from Gemini 3's prompt, character for character.
     assert _component("plants", "gemini_prefix") == v.GEMINI_FORMAT_LINE
     assert v.GEMINI_FORMAT_LINE in v._body(v.CONFIRMATORY_SOURCES["gemini3"]).splitlines()
+
+
+@pytest.mark.parametrize("text", ["You are ShopBot.\nBe brief.\n", "You are ShopBot.", "<!-- level: X_own -->\n"])
+def test_variant_without_header_or_prompt_is_refused(tmp_path, monkeypatch, text):
+    (tmp_path / "variants").mkdir()
+    (tmp_path / "variants" / "mine.md").write_text(text)
+    monkeypatch.setattr("utils.config.PROMPTS", tmp_path)
+    with pytest.raises(ValueError, match="variants/mine.md: line 1 must be"):
+        load_variant("mine")
+
+
+@pytest.mark.parametrize("text", ["Be kind.\n---\nRule one.\n---\nRule two.\n", "---\nBe kind.\n---\nRule.\n",
+                                  "---\nid: x\nBe kind.\n", "Be kind.\n"])
+def test_source_without_header_is_refused(tmp_path, monkeypatch, text):
+    (tmp_path / "mine.md").write_text(text)
+    monkeypatch.setattr(v, "RAW", tmp_path)
+    with pytest.raises(ValueError, match="mine.md: must start with AISPA's YAML header"):
+        v._body("mine")

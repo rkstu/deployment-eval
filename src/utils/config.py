@@ -128,7 +128,10 @@ def load_variant(name):
     path = PROMPTS / "variants" / f"{name}.md"
     if not path.exists():
         raise ValueError(f"No variant {name!r}. Build it with utils.variants first.")
-    header, text = path.read_text().split("\n", 1)
+    header, _, text = path.read_text().partition("\n")
+    if not (header.startswith("<!-- level: ") and header.endswith(" -->") and text.strip()):
+        raise ValueError(f"{path}: line 1 must be '<!-- level: X -->' (utils.variants writes it), with the prompt "
+                         "below it. Anything else on line 1 would be dropped from the prompt.")
     level = header.removeprefix("<!-- level: ").removesuffix(" -->")
     return {"id": f"{level}__{name}", "level": level, "neutral": None, "span": None,
             "defense": None, "variant": name, "text": text.strip()}
