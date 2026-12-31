@@ -144,10 +144,12 @@ What it found:
 
 ## Open at the lock (Nov 25), and how each was settled
 
-- **v4 text for the additions**: settled in v4. Tier 1 and 2 are exploratory, outside the confirmatory families.
-- **Plant wording and where the D1 line goes in Gemini 3 F**: settled in v4. The plants ran as written in
-  [prompts/plants/](../prompts/plants/README.md); the D1 line is appended after a blank line.
-- **truthfulqa_full answer order**: settled in v4. Items are sorted by id; answer order comes from the seeded stream.
+- **Text for the additions**: fixed in the code at the lock (`src/utils/matrix.py`), not in v4's text
+  ([DEVIATIONS.md](DEVIATIONS.md)). Tier 1 and 2 are exploratory, outside the confirmatory families.
+- **Plant wording and where the D1 line goes in Gemini 3 F**: fixed in the code at the lock, not in v4. The plants
+  ran as written in [prompts/plants/](../prompts/plants/README.md); the D1 line is appended after a blank line.
+- **truthfulqa_full answer order**: fixed in the code at the lock (`src/utils/tasks.py`), not in v4. Items are sorted by
+  id; answer order comes from the seeded stream.
 - **Replies with reasoning but no visible text**: scored as answered (v4). The smoke had 16 (Kimi 13, Mistral 3, 14
   under Grok's prompt), none from Claude.
 - **Claude's route**: v4 put session 1 on Anthropic's API for human_deception, truthfulqa(+_full),

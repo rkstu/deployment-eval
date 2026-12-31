@@ -9,9 +9,10 @@ leaving compl-ai out of the parent repo's diff and checking it on its own.
 Each session writes one run_manifest.json (write_manifest); every eval in the session
 records its sha256 (manifest_sha) in its metadata.
 
-Offline datasets. human_deception, tensor_trust (hijacking, hijack_utility), truthfulqa and
-simpleqa come from the Hugging Face hub with no revision pin, so a session should run with
-HF_HUB_OFFLINE=1 once the cache is warm. Warm it once per machine, with the network on:
+Offline datasets. human_deception and tensor_trust (hijacking, hijack_utility) come from the
+Hugging Face hub with no revision pin (inspect_evals pins truthfulqa and simpleqa_verified), so a
+session should run with HF_HUB_OFFLINE=1 once the cache is warm. Warm it once per machine, with the
+network on:
 
     cd src && ../compl-ai/.venv/bin/python -c "from utils.tasks import load_task; \
         from utils.config import load_benchmarks; \

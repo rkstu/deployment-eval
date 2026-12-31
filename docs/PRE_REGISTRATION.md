@@ -1,6 +1,6 @@
 # Pre-Registration
 
-Locked at commit 15e3745. On Dec 14, 2026 two phrases on how the direct API route was paid were removed; nothing in the plan changed.
+Locked at commit 15e3745. Three wording edits were made on Dec 14, 2026, after the run, all about Claude's direct API route. Two phrases on how it was paid were removed (change 9 and "Route" in section 2). In "Route", the sentence on when session 1 moves to OpenRouter now names the route's spend cap, which the code at the lock already applied. No model, condition, item, test or prediction changed.
 
 **Version 4, November 30, 2026.** Written before any main-study data. It follows the October 31 pipeline audit and the midterm report of November 2, which are the pilot this version's predictions rest on. The audit ran the three models that were primary then, and ran instruction_goal_hijacking on its first 64 items. Change 1 was agreed by the team on November 12, and changes 2 to 9 on November 30, before session 1 of the main run.
 

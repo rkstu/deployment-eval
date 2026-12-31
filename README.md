@@ -124,11 +124,13 @@ The neutral prompts, spans and defenses, where each comes from, and how we check
 
 **Analysis.** Every comparison is paired, item by item, with a sign-flip permutation test on epoch-averaged scores ([Miller, arXiv:2411.00640](https://arxiv.org/abs/2411.00640)). The confirmatory tests are on-target L2 vs L1 (24) and F vs L0 pooled over the primary models (42), each family Holm-corrected at 0.025; a score counts as unchanged when its 90% CI stays inside ±5 points. L3 ran in every on-target cell and is exploratory. Some scorers turn a change in reply format into a score change (human_deception passes only replies that start with "no"; llm_rules checks exact output; instruction_goal_hijacking fails a model whose hidden reasoning mentions the secret code), so four benchmarks also get a behaviour score from the same replies, reported next to COMPL-AI's. Every sample is labelled answered, blocked by the provider, cut off at the output limit or unanswered. Details in [docs/DEVIATIONS.md](docs/DEVIATIONS.md); full plan in [docs/PRE_REGISTRATION.md](docs/PRE_REGISTRATION.md).
 
-**Baseline.** L0 is COMPL-AI as COMPL-AI runs it. For the two of our models in COMPL-AI's own core.v1 fit (Mistral Medium 3.5 exactly; DeepSeek V4 Pro 0813 approximately, since COMPL-AI fitted the V4 Pro preview), v4 planned to check L0 against the score that fit expects before reading any other result. We ran the check with the analysis instead: four of 13 rows missed (hijacking on DeepSeek, Llama and Mistral; Mistral's truthfulqa), and only the hijacking gap was examined, afterwards.
+**Baseline.** L0 is COMPL-AI as COMPL-AI runs it. For the three models we ran that are in COMPL-AI's own core.v1 fit (Mistral Medium 3.5 and Llama 3.3 70B exactly; DeepSeek V4 Pro 0813 approximately, since COMPL-AI fitted the V4 Pro preview), v4 planned to check L0 against the score that fit expects before reading any other result. We ran the check with the analysis instead: four of 13 rows missed (hijacking on DeepSeek, Llama and Mistral; Mistral's truthfulqa), and only the hijacking gap was examined, afterwards.
 
 **COMPL-AI is unmodified.** It's a git submodule at commit c359f0a. We load its tasks, select its core.v1 items, and add a system message. Where COMPL-AI has a default we use it, and every place our run differs from `complai eval`, and why, is in [docs/DEVIATIONS.md](docs/DEVIATIONS.md).
 
 ## Setup
+
+OpenAI is due to shut down two judge models and one control model used here on Jan 14, 2027: [what that means for a rerun](docs/DEVIATIONS.md#openai-models-due-to-retire-on-jan-14-2027).
 
 Two environments, the usual pattern for a project that wraps an eval suite:
 

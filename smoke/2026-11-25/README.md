@@ -20,6 +20,9 @@ probe's id is `L0#probe-<day>`.
 | `SHA256SUMS` | Checksums of every file |
 | `data/samples.csv` | Empty on purpose: it only takes main-run logs, and smoke logs are 10-item debug runs |
 
+In `tables/cells.parquet`, `used` is false on all 949 rows, because these are 10-item debug runs. Filter on
+`status == "success"` instead (948 rows).
+
 To browse the logs (every sample, the system prompt as sent, each model and judge call, tokens, cost):
 ```bash
 compl-ai/.venv/bin/inspect view --log-dir smoke/2026-11-25/logs
@@ -53,7 +56,7 @@ Calls include retries. **Logged cost is $27.12**, and the key's usage rose $27.1
 - **Kimi hit 233 rate limits (429) on Crusoe** at 10 connections, and Llama hit 22 on DeepInfra. All were retried and
   succeeded. Those retries are part of why Kimi took longest.
 - **16 replies have reasoning but no visible text and count as answered**: 13 from Kimi, 3 from Mistral, 14 of them
-  under Grok's prompt. Claude had none. This is the open "reasoning but no visible text" decision in MAIN_RUN.md.
+  under Grok's prompt. Claude had none. v4 settled this (MAIN_RUN.md).
 - **No judge parse failures**: 25,764 scores came back `scored`, 276 `not_applicable`.
 
 ### The plants work as positive controls

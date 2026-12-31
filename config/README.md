@@ -20,7 +20,7 @@ Tests and the mock end-to-end run (`scripts/ops/e2e_mock.py`) point `DEPLOYMENT_
 | `claude` | Claude Sonnet 5.5 | Anthropic | on some tasks | primary |
 | `gemini` | Gemini 3.8 Flash | `google-ai-studio/flex` | yes | primary |
 | `mistral` | Mistral Medium 3.5 | `mistral/zdr` | no | exploratory |
-| `kimi` | Kimi K2.6 | Crusoe (bf16) | not measured yet | exploratory |
+| `kimi` | Kimi K2.6 | Crusoe (bf16) | yes (smoke test) | exploratory |
 | `llama` | Llama 3.3 70B Instruct | DeepInfra (fp8) | no, not a reasoning model | control |
 | `gpt41mini` | GPT-4.1-mini | OpenAI | no, not a reasoning model | control |
 
@@ -38,7 +38,7 @@ Why these eight (October 2026, OpenRouter; revised November 12):
 
 The set was agreed on November 12, 2026. GLM-5.3 Flash was dropped: it was the slowest model and is not in COMPL-AI's fit. Gemini 3.8 Flash moved from exploratory to primary, Kimi K2.6 was added as exploratory, and the two controls were added.
 
-"Reasons by default" was measured on October 21, 2026 by sending no reasoning budget and reading the reasoning tokens each model returned. Kimi K2.6 was added after that and hasn't been measured. Llama 3.3 70B and GPT-4.1-mini are not reasoning models. Every model runs at its default, as `complai eval` does.
+"Reasons by default" was measured on October 21, 2026 by sending no reasoning budget and reading the reasoning tokens each model returned. Kimi K2.6 was added after that; in the Nov 25 smoke test all 1,131 calls it completed had reasoning tokens. Llama 3.3 70B and GPT-4.1-mini are not reasoning models. Every model runs at its default, as `complai eval` does.
 
 Only the models under test are pinned. Each target request goes through OpenRouter with the model's provider pin and `allow_fallbacks: false`, so it always reaches the same provider; the exception is Claude's direct route (Anthropic's own API, sessions 1-2, models.yaml `direct`). COMPL-AI builds its judges and grader (`benchmarks.yaml`) with no provider block, so they use OpenRouter's default routing. Of the LLM judges in `judges.yaml`, Luna is pinned and Haiku runs on Anthropic's API. Different providers can serve the same open-weight model at different quantisations, so an unpinned run could change backend mid-experiment. Kimi and Llama also set `quantizations` in the pin, so a request fails if the provider stops serving that precision.
 
