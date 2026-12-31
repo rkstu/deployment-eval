@@ -225,10 +225,18 @@ cd audit && shasum -a 256 -c SHA256SUMS && python provenance/scripts/reproduce.p
 
 The current exporter freezes main-run logs into the 12 tables, a flat `data/samples.csv` and checksums
 (`--all-sessions` also takes session-0 and limited logs; `--public` leaves out prompt texts and raw logs,
-but keeps every reply, reasoning text, judge explanation and benchmark input, and a reply can quote its prompt):
+but keeps every reply, reasoning text, judge explanation and benchmark input, and a reply can quote its prompt;
+`--scores-only` writes just the per-item scores, to one file):
 
 ```bash
-compl-ai/.venv/bin/python scripts/export_release.py <out> <results> [--all-sessions] [--public]
+compl-ai/.venv/bin/python scripts/export_release.py <out> <results> [--all-sessions] [--public | --scores-only]
+```
+
+The main run's counts (5 of 42, 8 of 42, 0 of 24 and 31 of 66) come from `src/utils/analysis.py`. This prints them from
+the `--scores-only` file, in several minutes. The main run's file isn't published yet:
+
+```bash
+compl-ai/.venv/bin/python scripts/main_results.py <scores.parquet>
 ```
 
 `scripts/validation_sheet.py` builds the blinded human-validation sheets for the behaviour scores and scores them once labelled. [scripts/README.md](scripts/README.md) describes every script.
